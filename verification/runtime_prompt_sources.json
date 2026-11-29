@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "note": "Hashes detect source changes requiring a translation review; they do not prove semantic equivalence.",
+  "sources": [
+    {
+      "path": "rea_video/vlm.py",
+      "symbol": "SHOT_PROMPT",
+      "source_sha256": "55ea8ba0b3a70e02401a4b15a4d2dc6f779168082f57cf47100d469a1856bf94"
+    },
+    {
+      "path": "rea_video/vlm.py",
+      "symbol": "WHOLE_PROMPT",
+      "source_sha256": "ad752d3f322001ff9023ab71cdab415d8f243dfae4fff9ac3a53ac467843af9a"
+    },
+    {
+      "path": "rea_video/vlm.py",
+      "symbol": "SOUND_NOTE",
+      "source_sha256": "350a936440ea84bf555ea75505cbc8731c2fec6870ef9cd282fc633cd0550fbf"
+    },
+    {
+      "path": "rea_video/vlm.py",
+      "symbol": "SILENT_NOTE",
+      "source_sha256": "8c8de7908caaf80e85bc1a1893e5488817103c5bd5be75b19a470b1c13365127"
+    },
+    {
+      "path": "rea_video/vlm.py",
+      "symbol": "TAKE_NOTE",
+      "source_sha256": "d08e459c14a028c1e8e88c39fe9169f4611487c6734fc5519d4b68b4dc81e655"
+    },
+    {
+      "path": "rea_video/vlm.py",
+      "symbol": "WHOLE_FRAMES_NOTE",
+      "source_sha256": "efa6d279264d8016813eb29f477e83026d93ee3c4b0a6be7c35b904aeb4c8dfe"
+    },
+    {
+      "path": "rea_video/review.py",
+      "symbol": "INSTRUCTIONS",
+      "source_sha256": "084e0a96d503ccdfd28bee3382ad3c699200e527af9c96e61edaccaee805bd88"
+    },
+    {
+      "path": "rea_video/performance.py",
+      "symbol": "GUIDE",
+      "source_sha256": "7d6231d5159a4bffb1aa7b5bfe2550af3b059718a76eacb571683ea24de27968"
+    },
+    {
+      "path": "rea_video/narrative.py",
+      "symbol": "ROLE_GUIDE",
+      "source_sha256": "d53a589007dfb74ba35e66a15eaee16f34952e282a04de5a8f8e5638bdda575c"
+    }
+  ],
+  "aspect_questions_sha256": "7c5ec1dd588121816bbc1526d56a2870f7e9bd3673003cfdbff8f16ef5c6d0aa"
+}

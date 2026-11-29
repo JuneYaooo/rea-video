@@ -102,13 +102,13 @@ The sample videos in `docs/cases/videos/` are re-compressed to keep the repo sma
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/cases.md#2-混合片ai-人物对话--代码界面--真实录屏"><img src="docs/cases/dual_role/thumb.jpg"></a><br>
+<a href="docs/en/cases.md#2-mixed-video-ai-character-dialogue--code-ui--real-screenshots"><img src="docs/cases/dual_role/thumb.jpg"></a><br>
 <b>Mixed-media clip</b> · 19 s · 10 shots<br>
 AI characters talking + code-built UI + 8 s of real screen recording. The 5 dialogue shots are broken up by UI segments but share one set, so a single generation covers all of them.<br>
 <a href="docs/cases/videos/dual_role.mp4">Video</a> · <a href="docs/cases/dual_role/report_en.md">Report</a>
 </td>
 <td width="50%" valign="top">
-<a href="docs/cases.md#3-3d-科普片咸鸭蛋为什么会流油"><img src="docs/cases/salted_egg/thumb.jpg"></a><br>
+<a href="docs/en/cases.md#3-3d-explainer-why-salted-duck-eggs-ooze-oil"><img src="docs/cases/salted_egg/thumb.jpg"></a><br>
 <b>3D explainer</b> · 67 s · 21 shots<br>
 All 3D, AI narration. You can do it in 10 video generations, or have an LLM write Blender / Three.js code.<br>
 <a href="docs/cases/videos/salted_egg.mp4">Video</a> · <a href="docs/cases/salted_egg/report_en.md">Report</a>
@@ -116,13 +116,13 @@ All 3D, AI narration. You can do it in 10 video generations, or have an LLM writ
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/cases.md#4-代码-ui-动效产品宣传片"><img src="docs/cases/v10/thumb.jpg"></a><br>
+<a href="docs/en/cases.md#4-code-ui-motion-product-promo"><img src="docs/cases/v10/thumb.jpg"></a><br>
 <b>Product promo</b> · 70 s · 12 shots<br>
 83% code-driven motion graphics, 12% screen recording. No video model needed; one Remotion project does it.<br>
 <a href="docs/cases/videos/v10_oiioii_gen_coding_first.mp4">Video</a> · <a href="docs/cases/v10/report_en.md">Report</a>
 </td>
 <td width="50%" valign="top">
-<a href="docs/cases.md#5-ai-音乐-mv歌是-ai-写的还是曲库的"><img src="docs/cases/qing_mv/thumb.jpg"></a><br>
+<a href="docs/en/cases.md#5-ai-music-video-a-historical-figure-in-a-recording-studio"><img src="docs/cases/qing_mv/thumb.jpg"></a><br>
 <b>AI music video</b> · 165 s · 86 shots<br>
 Correctly flags the song as AI-generated (it was made with Suno). The vision model called some shots "live-action drama"; the agent spotted fake Chinese characters on a scroll and ruled them AI.<br>
 <a href="docs/cases/videos/qing_mv.mp4">Video</a> · <a href="docs/cases/qing_mv/report_en.md">Report</a>
@@ -130,7 +130,7 @@ Correctly flags the song as AI-generated (it was made with Suno). The vision mod
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/cases.md#6-实拍带货沉浸式开箱"><img src="docs/cases/unboxing/thumb.jpg"></a><br>
+<a href="docs/en/cases.md#6-live-action-product-video-immersive-unboxing"><img src="docs/cases/unboxing/thumb.jpg"></a><br>
 <b>Live-action unboxing</b> · 72 s · 29 shots<br>
 All real footage: an overhead phone rig, one rug, one camera position, no voice-over, room sound plus library BGM. After platform transcoding, the offline tools called 35% of it AI; after agent review it came out 97% live-action.<br>
 <a href="docs/cases/videos/unboxing.mp4">Video</a> · <a href="docs/cases/unboxing/report_en.md">Report</a>
@@ -200,7 +200,7 @@ The Holdout column shows two numbers: holdout (9 videos) and holdout2 (7 videos)
 
 On original files, the tools alone are usually enough. Videos downloaded from platforms have been recompressed, which wipes out the noise evidence, so you need a visual check to get back above 99%.
 
-Real-asset detection is 97–99%; on nine hand-labelled clips, shot boundaries reach 95% recall and 94% precision. Numbers and how to reproduce them: [eval/RESULTS.md](eval/RESULTS.md).
+Real-asset detection is 97–99%; on nine hand-labelled clips, shot boundaries reach 95% recall and 94% precision. Numbers, dataset limitations, and reproduction requirements: [English evaluation results](docs/en/evaluation.md).
 
 ## How it works
 
@@ -238,7 +238,7 @@ No. Tools-only mode is offline and free, and already accurate on original files.
 <details>
 <summary>Can it remake the whole video automatically?</summary>
 
-Partly. With [capsule-cinema](https://github.com/JuneYaooo/capsule-cinema) installed, AI shots are generated and placed back on the original timeline automatically. You film the live shots from the shooting plan, and the agent writes the code shots as a Remotion project. See [docs/replicate.md](docs/replicate.md).
+Partly. With [capsule-cinema](https://github.com/JuneYaooo/capsule-cinema) installed, AI shots are generated and placed back on the original timeline automatically. You film the live shots from the shooting plan, and the agent writes the code shots as a Remotion project. See [the English remake guide](docs/en/replicate.md).
 
 </details>
 
@@ -274,10 +274,11 @@ No. rea-video is for learning a video's structure, pacing and techniques, then r
 - [docs/en/decompose.md](docs/en/decompose.md): detection rules
 - [docs/en/cli.md](docs/en/cli.md): CLI usage and capsule-cinema integration
 - [docs/en/videomd.md](docs/en/videomd.md): VIDEO.md, the standard breakdown package that agents and downstream tools read (open format: [videomd/videomd](https://github.com/videomd/videomd))
-- [rea_video/capabilities/](rea_video/capabilities/README.md): capability tables for video / image / audio models, used to pick models for the remake plan
-- [eval/RESULTS.md](eval/RESULTS.md): eval results
+- [English capability guide](rea_video/capabilities/README.en.md) and [generated matrix](rea_video/capabilities/MATRIX.en.md): shared video / image / audio model data, English primitive descriptions, verification metrics, and model-selection limits
+- [docs/en/evaluation.md](docs/en/evaluation.md): evaluation results, methodology, limitations, and reproduction requirements
+- [Agent skill](skills/rea-video/SKILL.md): one entry point with English/Chinese language routing and a complete [English reference index](skills/rea-video/references/en/workflow.md)
 
-Run `rea-video prefs lang en` for English reports, CLI help and messages. The capability tables, eval results and agent skill are in Chinese.
+Run `rea-video prefs lang en` for English reports, CLI help, messages, and review instructions. The agent skill follows the user's language; use `--lang en` for an explicit English analysis or remake request. Original captions, dialogue, quotations, and machine-readable identifiers stay unchanged. Maintainers can check both generated capability matrices with `python3 scripts/validate_capabilities.py --check-matrix` and run the public language regressions with `python3 -m pytest -q verification`.
 
 ## Community
 

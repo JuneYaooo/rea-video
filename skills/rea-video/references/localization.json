@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "pairs": [
+    {
+      "source": "SKILL.md",
+      "english": "references/en/workflow.md",
+      "source_sha256": "338c1d8b1ea70caa1449f54d9aa458db955a26bddef3d17ec9118323e2d2eea0"
+    },
+    {
+      "source": "references/audio.md",
+      "english": "references/en/audio.md",
+      "source_sha256": "72dd43197844689ca83ed70ab4afb15748d7d89df6488cb1ad5312e6f3c407a6"
+    },
+    {
+      "source": "references/capsule-cinema.md",
+      "english": "references/en/capsule-cinema.md",
+      "source_sha256": "736c4ec24e12ded395aac21dd79cef415b61f4b082fe2ccf6f74ed0cc701fd54"
+    },
+    {
+      "source": "references/chatcut.md",
+      "english": "references/en/chatcut.md",
+      "source_sha256": "ab0b347d57916d68e2e64c85182e4e88e97c7f99fd2339528e3031b0ca8dd8c2"
+    },
+    {
+      "source": "references/code-render.md",
+      "english": "references/en/code-render.md",
+      "source_sha256": "1e10dcfd33a2c2608d53a93a93b1281e005dde6b5d2356f4891817511c0ebb22"
+    },
+    {
+      "source": "references/diy.md",
+      "english": "references/en/diy.md",
+      "source_sha256": "b742304e735c6027fca7a1e4215a0deab37a3602508d6776ce69893630c7f5bb"
+    },
+    {
+      "source": "references/materials.md",
+      "english": "references/en/materials.md",
+      "source_sha256": "e44ae819ae919b23027ccd2c6a17651cf5b977fd4bbcb27c655d777e6566b566"
+    },
+    {
+      "source": "references/memory.md",
+      "english": "references/en/memory.md",
+      "source_sha256": "de908a27774bd3525ce8b31d0c904c26f0fe772f7e6d9fbebfacf191e967dd0b"
+    },
+    {
+      "source": "references/output-template.md",
+      "english": "references/en/output-template.md",
+      "source_sha256": "e52997006e2592f9c2dd62a2012cbca45012a1a2daed88ea955daea761379180"
+    },
+    {
+      "source": "references/remake-tools.md",
+      "english": "references/en/remake-tools.md",
+      "source_sha256": "ca42adf24fd2d44209fdcf92863cdae17120295486862091842ba3b9560f96bc"
+    },
+    {
+      "source": "references/remake.md",
+      "english": "references/en/remake.md",
+      "source_sha256": "2ee488b5662959de5e10624165a2b6bf7ffc99a0e508ade56fdb3df3e820a08d"
+    },
+    {
+      "source": "references/review.md",
+      "english": "references/en/review.md",
+      "source_sha256": "92633fefae4022153109c55505d703dec63630a5b2d8a92294925c92b02cafd1"
+    },
+    {
+      "source": "references/setup.md",
+      "english": "references/en/setup.md",
+      "source_sha256": "b50ed6832e8296a02f16f500ae3744ff4a887ed52f4db7acd4f2a2c2dd75f4ce"
+    },
+    {
+      "source": "references/taxonomy.md",
+      "english": "references/en/taxonomy.md",
+      "source_sha256": "3953e3be2e9276244a928e7c49f37e603fc9f5317f417f97d8faa301319a661d"
+    }
+  ]
+}

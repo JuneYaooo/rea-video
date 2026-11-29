@@ -44,6 +44,7 @@ class Field:
     question: str                 # shown to the VLM / reviewer; empty = measured only
     prefer: str = "measured"      # "measured" | "seen"
     en: str = ""
+    question_en: str = ""         # optional English guidance for extension-defined fields
 
 
 @dataclass

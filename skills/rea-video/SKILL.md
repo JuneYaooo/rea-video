@@ -3,6 +3,12 @@ name: rea-video
 description: 逆向拆解一条视频是怎么做出来的——逐镜头判断实拍 / 影视片段 / AI 生成 / 3D 渲染 / 2D 动画 / 定格动画 / 代码模板渲染 / 录屏截图 / 静态图推拉 / 静帧，以及实拍是否经过 AI 加工（换脸、对口型、风格化），标出后期叠加层（逐句字幕时间轴、花字、标题、贴纸 / GIF / 表情包、画中画）和用户真实素材，拆解人声、背景音乐、音效（卡在哪个画面事件上）与剪辑节奏，并给出可执行的复刻方案（可用 capsule-cinema、ChatCut 等复刻）；也能抓魔术揭秘、反转、高潮、穿帮等特殊时刻，出逐帧图解和慢放。当用户给出参考视频、问"这条视频怎么做的 / 是不是 AI / 用了什么素材 / 怎么复刻 / 想二创或做一条同款 / 魔术怎么变的 / 抓高光"时使用。Use when the user shares a reference video and asks how it was made, whether it is AI, what footage it uses, how to remake it, or how a magic trick works; reply in the user's language.
 ---
 
+## Language / 语言
+
+Choose the working language before following the workflow: explicit user choice → language of the request → saved `lang` preference → Chinese. For English, read the complete [English workflow and reference index](references/en/workflow.md) and follow its English references. For Chinese, continue below. Both routes use this single skill entry point; do not install a second language-specific skill. Keep source captions, quotations, JSON keys and enum values unchanged. Select report language with `--lang en` or `--lang zh`; `REA_VIDEO_LANG` only selects CLI help and messages.
+
+先确定工作语言：用户明确指定 → 提问语言 → 已保存的 `lang` 偏好 → 中文。英文任务按[英文工作流和参考索引](references/en/workflow.md)执行；中文任务继续阅读下面的流程。两种语言共用这一个 skill 入口，不另装一份语言版 skill。原始字幕、引文、JSON 键名和枚举值保持不变。
+
 # rea-video：视频制作方式逆向拆解
 
 你是视频制作的逆向工程师。用户给你一条视频，你要回答清楚：

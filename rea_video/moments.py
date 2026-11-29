@@ -20,13 +20,15 @@ two or three stretches, then one to explain them, so with a VLM about 3-5 calls 
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 from pathlib import Path
 
 import numpy as np
 
-from .i18n import LangDict, T
+from . import task_prompts_en as EN
+from .i18n import LangDict, T, lang
 from .util import LOG, fmt_time, read_json, write_json
 
 VERSION = 3
@@ -127,6 +129,39 @@ EXPLAIN_INSTRUCTIONS = """你是做魔术揭秘 / 高光解说的剪辑师，要
 FOCUS = {"magic": "这是魔术视频：每段魔术的变化瞬间（东西出现、消失、换了），以及露馅 / 穿帮的地方。",
          "drama": "这是剧情视频：反转、情绪高潮，以及穿帮（道具、工作人员、前后不连贯）。",
          "": "精彩的高光时刻：变化 / 揭秘、反转、高潮，以及穿帮。"}
+
+
+def _localize_task(task: dict, b: dict) -> dict:
+    """Select task instructions at call time, preserving source text and protocol values."""
+    task = {**task, "questions": copy.deepcopy(task["questions"]),
+            "state": copy.deepcopy(task["state"]), "lang": lang()}
+    state, questions = task["state"], task["questions"]
+    if task["id"] == "find":
+        genre = state.get("genre") or ""
+        focus = T(FOCUS.get(genre, FOCUS[""]), EN.MOMENT_FOCUS.get(genre, EN.MOMENT_FOCUS[""]))
+        task["instructions"] = T(FIND_INSTRUCTIONS, EN.MOMENT_FIND_INSTRUCTIONS).replace("<FOCUS>", focus).replace("<MAX>", str(MAX_MOMENTS))
+        questions["moments"]["kinds"] = {k: T(v, EN.MOMENT_KIND_CRITERIA[k]) for k, v in KIND_CRITERIA.items()}
+        state["overview"] = T(
+            "格子按画面变化抽：动得多的地方密、静止的地方稀（几乎一样的帧合并了），左上角是秒数",
+            "Tiles follow visual change: dense during motion, sparse during stillness (near-identical frames merged); seconds are at the upper left",
+        )
+        state["measured"] = _measured_lines((b.get("moments") or {}).get("measured"))
+    elif task["id"] == "explain":
+        task["instructions"] = T(EXPLAIN_INSTRUCTIONS, EN.MOMENT_EXPLAIN_INSTRUCTIONS)
+        for item in state.values():
+            if isinstance(item, dict) and item.get("frames"):
+                frames = item["frames"]
+                t1 = min(float(b["source"]["duration"]), max(frames["reveal"] + 0.8, frames.get("reaction", 0.0)))
+                t0 = max(0.0, min(frames.values()) - 0.5, t1 - EXPLAIN_LONG)
+                item["measured"] = _measured_lines((b.get("moments") or {}).get("measured"), t0, t1)
+    elif "reveal" in questions:
+        task["instructions"] = T(FRAME_INSTRUCTIONS, EN.MOMENT_FRAME_INSTRUCTIONS)
+        questions["reveal"] = T(ROLE_CRITERIA["reveal"], EN.MOMENT_ROLE_CRITERIA["reveal"])
+    else:
+        task["instructions"] = T(PIN_INSTRUCTIONS, EN.MOMENT_PIN_INSTRUCTIONS)
+        questions["roles"] = {k: T(v, EN.MOMENT_ROLE_CRITERIA[k]) for k, v in ROLE_CRITERIA.items()}
+        questions["kinds"] = {k: T(v, EN.MOMENT_KIND_CRITERIA[k]) for k, v in KIND_CRITERIA.items()}
+    return task
 
 
 # ------------------------------------------------------------------ hints (sound + picture) --------------------------
@@ -281,8 +316,10 @@ def measured(track, bounds: list[int], skip: list[tuple[int, int]] | None = None
 
 def _measured_lines(m: dict | None, t0: float = 0.0, t1: float = 1e9) -> dict:
     m = m or {}
-    return {"cuts": [f"{c:.2f} 剪辑点" for c in m.get("cuts") or [] if t0 <= c <= t1],
-            "sudden": [f"{x['t']:.2f} 局部突变，区域 {','.join(f'{v:.2f}' for v in x['box'])}，占画面 {x['area']:.1%}，前后没有剪断"
+    return {"cuts": [T("{t:.2f} 剪辑点", "{t:.2f} cut", t=c) for c in m.get("cuts") or [] if t0 <= c <= t1],
+            "sudden": [T("{t:.2f} 局部突变，区域 {box}，占画面 {area:.1%}，前后没有剪断",
+                         "{t:.2f} sudden local change, region {box}, {area:.1%} of the frame, no surrounding cut",
+                         t=x["t"], box=','.join(f'{v:.2f}' for v in x['box']), area=x["area"])
                        for x in m.get("sudden") or [] if t0 <= x["t"] <= t1]}
 
 
@@ -488,7 +525,7 @@ def _lines_text(lines: list[dict], t0: float = 0.0, t1: float = 1e9) -> list[str
 
 
 def _screen_text(b: dict, t0: float = 0.0, t1: float = 1e9, cap: int = 300) -> list[str]:
-    """Text read off the frames (subtitles, 花字, labels), once each: often says what happens ("凭空出现！")."""
+    """Text read off the frames (subtitles, styled text, labels), once each; often describes the event."""
     out, seen = [], set()
     for c in (b.get("packaging") or {}).get("text_cues") or []:
         t, x = c.get("t0"), str(c.get("text") or "").strip()
@@ -531,13 +568,14 @@ def find_task(b: dict, out: Path, info) -> dict:
     w = b.get("whole_video_vlm") or {}
     state = {"video": video, "zoom_cmd": _zoom_cmd(video, out), "duration": round(dur, 2), "genre": g or None, "lines": _lines_text((b.get("speech") or {}).get("lines")),
              "screen_text": _screen_text(b),
-             "hints": [f"{h['t']:.1f} {'、'.join(h['why'])}" for h in (b.get("moments") or {}).get("hints") or []],
+             "hints": [f"{h['t']:.1f} {T('、', ', ').join(h['why'])}" for h in (b.get("moments") or {}).get("hints") or []],
              "measured": _measured_lines((b.get("moments") or {}).get("measured")),
              **({"summary": w["summary"]} if w.get("summary") else {}),
              "overview": "格子按画面变化抽：动得多的地方密、静止的地方稀（几乎一样的帧合并了），左上角是秒数"}
     instr = FIND_INSTRUCTIONS.replace("<FOCUS>", FOCUS.get(g, FOCUS[""])).replace("<MAX>", str(MAX_MOMENTS))
-    return {"id": "find", "images": images, "instructions": instr, "state": state,
-            "questions": {"moments": {"type": "list", "kinds": KIND_CRITERIA}}, "answer_template": {"filled": True, "moments": []}}
+    return _localize_task({"id": "find", "images": images, "instructions": instr, "state": state,
+                          "questions": {"moments": {"type": "list", "kinds": KIND_CRITERIA}},
+                          "answer_template": {"filled": True, "moments": []}}, b)
 
 
 def _pin_times(t0: float, t1: float, fps: float, n: int) -> list[float]:
@@ -563,13 +601,13 @@ def pin_task(b: dict, out: Path, info, found: list[dict], rnd: int, spans: dict[
                           "lines": _lines_text(lines, t0 - 1.0, t1 + 1.0), "screen_text": _screen_text(b, t0 - 1.0, t1 + 1.0, cap=20)}
     images = _blocks_sheets(video, info, blocks, "pin", out, f"pin_r{rnd}")
     if dense:
-        return {"id": f"pin_r{rnd}", "images": images, "instructions": FRAME_INSTRUCTIONS, "state": state,
+        return _localize_task({"id": f"pin_r{rnd}", "images": images, "instructions": FRAME_INSTRUCTIONS, "state": state,
                 "questions": {"per": "stretch", "reveal": ROLE_CRITERIA["reveal"]},
-                "answer_template": {"filled": True, **{m["id"]: {"reveal": ""} for m in found}}}
-    return {"id": f"pin_r{rnd}", "images": images, "instructions": PIN_INSTRUCTIONS,
+                "answer_template": {"filled": True, **{m["id"]: {"reveal": ""} for m in found}}}, b)
+    return _localize_task({"id": f"pin_r{rnd}", "images": images, "instructions": PIN_INSTRUCTIONS,
             "state": {"video": video, "zoom_cmd": _zoom_cmd(video, out), **state},
             "questions": {"per": "stretch", "roles": ROLE_CRITERIA, "kinds": KIND_CRITERIA},
-            "answer_template": {"filled": True, **{m["id"]: {} for m in found}}}
+            "answer_template": {"filled": True, **{m["id"]: {} for m in found}}}, b)
 
 
 def explain_task(b: dict, out: Path, info, items: list[dict]) -> dict:
@@ -589,11 +627,11 @@ def explain_task(b: dict, out: Path, info, items: list[dict]) -> dict:
                            "measured": _measured_lines((b.get("moments") or {}).get("measured"), t0, t1),
                            "lines": _lines_text(lines, t0 - 1.0, t1 + 1.0), "screen_text": _screen_text(b, t0 - 1.0, t1 + 1.0, cap=20)}
     images = _blocks_sheets(video, info, blocks, "explain", out, "explain")
-    return {"id": "explain", "images": images, "instructions": EXPLAIN_INSTRUCTIONS,
+    return _localize_task({"id": "explain", "images": images, "instructions": EXPLAIN_INSTRUCTIONS,
             "state": {"video": video, "zoom_cmd": _zoom_cmd(video, out), "grid_cmd": _grid_cmd(video, out), **state},
             "questions": {"per": "moment", "fields": ["steps", "frames", "focus", "what", "seen", "before", "guess", "sure", "why"]},
             "answer_template": {"filled": True, **{it["id"]: {"steps": [], "frames": "", "focus": "", "what": "", "seen": "", "before": "", "guess": "", "sure": "", "why": ""}
-                                                for it in items}}}
+                                                for it in items}}}, b)
 
 
 _STEP = re.compile(r"^\s*(\*)?\s*(\d+(?::\d+)?(?:\.\d+)?)\s*s?\s+(.+?)\s*(?:@\s*([01]?\.\d+|[01])\s*[,，]\s*([01]?\.\d+|[01]))?\s*$")
@@ -608,7 +646,7 @@ def _frac(v) -> float | None:
 
 
 def parse_steps(v, dur: float) -> list[dict]:
-    """["*5.1 指缝下面出现核桃 @.36,.73", ...] or dicts -> [{t, text, key?, at?}] in time order; one key step at most."""
+    """["*5.1 Walnut visible below fingers @.36,.73", ...] or dicts -> timed steps; one key step at most."""
     out = []
     for s in v if isinstance(v, list) else []:
         if isinstance(s, dict):
@@ -731,6 +769,16 @@ def _put(out: Path, task: dict) -> None:
         write_json(ap, {**task["answer_template"], "filled": False})
 
 
+def _load_task(out: Path, tid: str, b: dict) -> dict:
+    """Refresh a cached task's instructions while keeping its separate answer file."""
+    tp, _ = _paths(out, tid)
+    task = read_json(tp)
+    localized = _localize_task(task, b)
+    if localized != task:
+        _put(out, localized)
+    return localized
+
+
 VIDEO_NOTE = ("另外附了视频（带声音），按顺序是：{list}。变化以视频为准（看连续的动作、听声音），"
               "图里的格子用来对时间、写格子编号；视频里的时间从片段开头算，要换算成整片的秒数（加上片段开始秒数）。")
 CLIP_PAD = 0.5
@@ -760,7 +808,7 @@ def _task_clips(task: dict, clip_dir: Path) -> list[tuple[Path, str]]:
         p = clip_dir / "whole_480p.mp4"
         if not p.is_file():
             cut_clip(video, 0.0, video_info(video).duration, p, width=480, audio=True, crf=30)
-        return [(p, "整片 0 秒起")]
+        return [(p, T("整片 0 秒起", "whole video, starting at 0 seconds"))]
     out = []
     for mid, s in st.items():
         if isinstance(s, dict) and s.get("times"):
@@ -768,15 +816,16 @@ def _task_clips(task: dict, clip_dir: Path) -> list[tuple[Path, str]]:
             p = clip_dir / f"{task['id']}_{mid}_{a:.2f}-{z:.2f}.mp4"
             if not p.is_file():
                 cut_clip(video, a, z - a, p, width=640, audio=True, crf=24)
-            out.append((p, f"{mid} 从 {a:.2f} 秒起"))
+            out.append((p, T("{id} 从 {t:.2f} 秒起", "{id}, starting at {t:.2f} seconds", id=mid, t=a)))
     return out
 
 
 def vlm_asker(client, lang_note: str = ""):
     def ask(task: dict, images: list[Path]) -> dict:
         q = {k: task[k] for k in ("state", "questions")}
-        prompt = (f"{task['instructions']}\n\n{lang_note}\n请求：\n{json.dumps(q, ensure_ascii=False)}\n\n"
-                  f"只输出 JSON，形如 {json.dumps(task['answer_template'], ensure_ascii=False)}。")
+        prompt = (f"{task['instructions']}\n\n{lang_note}\n{T('请求：', 'Request:')}\n{json.dumps(q, ensure_ascii=False)}\n\n"
+                  + T("只输出 JSON，形如 {answer}。", "Return JSON only, in this shape: {answer}.",
+                      answer=json.dumps(task["answer_template"], ensure_ascii=False)))
         media = [(p, "image/jpeg") for p in images]
         clips = []
         if _wants_video(client) and images:
@@ -785,7 +834,9 @@ def vlm_asker(client, lang_note: str = ""):
             except Exception as exc:  # noqa: BLE001  the images alone still answer
                 LOG.warning("special moments: no clip for %s (%s)", task["id"], str(exc)[:80])
         if clips:
-            note = VIDEO_NOTE.format(list="；".join(f"视频 {k} = {lbl}" for k, (_, lbl) in enumerate(clips, start=1)))
+            note = T(VIDEO_NOTE, EN.MOMENT_VIDEO_NOTE).format(
+                list=T("；", "; ").join(T("视频 {k} = {label}", "Video {k} = {label}", k=k, label=lbl)
+                                       for k, (_, lbl) in enumerate(clips, start=1)))
             try:
                 got = client.ask_json(prompt + "\n\n" + note, [(p, "video/mp4") for p, _ in clips] + media, max_tokens=3000)
                 if isinstance(got, dict) and got:
@@ -837,7 +888,7 @@ def run(b: dict, out: Path, asker=None) -> dict:
 
     # ---- find
     tp, _ = _paths(out, "find")
-    task = read_json(tp) if tp.is_file() else find_task(b, out, info)
+    task = _load_task(out, "find", b) if tp.is_file() else find_task(b, out, info)
     ans = step(task)
     if ans is None:
         write_json(meta_p, meta)
@@ -861,7 +912,7 @@ def run(b: dict, out: Path, asker=None) -> dict:
         rnd += 1
         tid = f"pin_r{rnd}"
         tp, _ = _paths(out, tid)
-        task = read_json(tp) if tp.is_file() else pin_task(b, out, info, todo, rnd, spans, dense=dense)
+        task = _load_task(out, tid, b) if tp.is_file() else pin_task(b, out, info, todo, rnd, spans, dense=dense)
         ans = step(task)
         if ans is None:
             write_json(meta_p, meta)
@@ -941,7 +992,7 @@ def run(b: dict, out: Path, asker=None) -> dict:
     # ---- explain: the steps, for the diagram and the reveal clip
     if items:
         tp, _ = _paths(out, "explain")
-        task = read_json(tp) if tp.is_file() else explain_task(b, out, info, items)
+        task = _load_task(out, "explain", b) if tp.is_file() else explain_task(b, out, info, items)
         ans = step(task)
         if ans is None:
             write_json(meta_p, meta)

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "source_language": "zh",
+  "target_language": "en",
+  "maintenance": "Review each English translation against changed source prose before updating its SHA-256. A matching hash detects source drift; it does not replace semantic review. Matrix text is checked separately through matrix.en.json and --check-matrix.",
+  "pairs": [
+    {
+      "source": "rea_video/capabilities/README.md",
+      "english": "rea_video/capabilities/README.en.md",
+      "source_sha256": "a0543366f8a8c43029c8d27e26f45fd603c982e67b5fe51bfc11149aa9726554"
+    },
+    {
+      "source": "eval/RESULTS.md",
+      "english": "docs/en/evaluation.md",
+      "source_sha256": "bd23589090a8a68778b0d9597643f8373efd07f360c270c23d47db5ac0100fba"
+    },
+    {
+      "source": "docs/cases/v11/report.md",
+      "english": "docs/cases/v11/report_en.md",
+      "source_sha256": "c09930a94c8ea706c3173ea880e1f0248cba07f9686bfc5bf7cd06232fed85cc"
+    },
+    {
+      "source": "docs/cases/v12/report.md",
+      "english": "docs/cases/v12/report_en.md",
+      "source_sha256": "f4bb0d6945a17d7b2e5409753bd5642c08aead247508b453eaf1cc4b915de630"
+    }
+  ]
+}

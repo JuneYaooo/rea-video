@@ -2,6 +2,8 @@
 
 This guide goes from install to a remake plan in English. For every command and flag, see the [CLI reference](cli.md).
 
+For agent-operated work, use the complete [English agent workflow and reference index](../../skills/rea-video/references/en/workflow.md). It includes English [setup](../../skills/rea-video/references/en/setup.md), [visual review](../../skills/rea-video/references/en/review.md), [production taxonomy](../../skills/rea-video/references/en/taxonomy.md), [remake guidance](../../skills/rea-video/references/en/remake.md), and a [fully worked response](../../skills/rea-video/references/en/output-template.md). These are part of the existing skill; no second skill installation is needed.
+
 ## 1. Install
 
 You need Python ≥ 3.10 and ffmpeg (macOS: `brew install ffmpeg`; Ubuntu: `apt install ffmpeg`).
@@ -46,7 +48,7 @@ pip install "rea-video[ocr,asr] @ git+https://github.com/JuneYaooo/rea-video"
 rea-video prefs lang en
 ```
 
-This makes English the default for reports, CLI help and common errors. To get English help and errors without saving a preference, set `REA_VIDEO_LANG=en` instead. That variable doesn't change the report language, so also pass `--lang en` to `decompose`.
+This makes English the default for reports, CLI help and common errors. An agent follows an explicit language request first, then the language of your request, then this saved preference, then Chinese. It passes the chosen report language with `--lang`. To get English help and errors without saving a preference, set `REA_VIDEO_LANG=en` instead. That variable doesn't change the report language, so also pass `--lang en` to `decompose`.
 
 What stays the same in English mode:
 

@@ -9,7 +9,7 @@ import shlex
 import time
 from pathlib import Path
 
-from .i18n import T
+from .i18n import T, using
 from .classify import LABEL_ZH, LABELS, top
 from . import aspects, narrative, performance
 from .narrative import ROLE_GUIDE
@@ -25,7 +25,8 @@ ASSET_KINDS = ("real_footage", "photo", "screenshot", "screen_recording", "produ
 # category definitions, taken from the VLM prompt so both paths ask the same question
 LABEL_GUIDE = re.search(r"底层画面类别.*?\n\n", SHOT_PROMPT, re.S).group(0).strip()
 CONFUSIONS = re.search(r"注意区分：.*?\n\n", SHOT_PROMPT, re.S).group(0).strip()
-ASPECT_GUIDE = aspects.review_guide()
+with using("zh"):
+    ASPECT_GUIDE = aspects.review_guide()
 
 PERF_GUIDE = performance.GUIDE
 INSTRUCTIONS = f"""你是这次的 VLM：逐个镜头看图，判断「底层画面」的制作方式，把答案写进 review_answers.json，然后运行
@@ -124,7 +125,28 @@ def _priority(rec: dict, ctx: dict) -> tuple[str, list[str]]:
     return ("high" if why else "normal"), why
 
 
+def review_instructions(report_lang: str) -> str:
+    """Select complete guidance from the stored report language at call time."""
+    with using(report_lang):
+        if report_lang == "en":
+            from . import prompts_en
+
+            return (prompts_en.REVIEW_INSTRUCTIONS
+                    .replace("<<LABEL_GUIDE>>", prompts_en.LABEL_GUIDE)
+                    .replace("<<CONFUSIONS>>", prompts_en.CONFUSIONS)
+                    .replace("<<ASPECT_GUIDE>>", aspects.review_guide())
+                    .replace("<<PERFORMANCE>>", prompts_en.PERFORMANCE_GUIDE)
+                    .replace("<<NARRATIVE_ROLES>>", prompts_en.NARRATIVE_GUIDE))
+        return INSTRUCTIONS.replace("<PROMPT_LANG>", "中文")
+
+
 def build_tasks(breakdown: dict, out_dir: str) -> tuple[dict, dict]:
+    """Build tasks in the saved report language without changing the caller's context."""
+    with using(breakdown.get("lang") or "zh"):
+        return _build_tasks(breakdown, out_dir)
+
+
+def _build_tasks(breakdown: dict, out_dir: str) -> tuple[dict, dict]:
     """-> (tasks, empty answer template)."""
     video = breakdown["source"]["path"]
     ctx = breakdown.get("video_context") or {}
@@ -163,7 +185,7 @@ def build_tasks(breakdown: dict, out_dir: str) -> tuple[dict, dict]:
                      "second": [alt[0][0], round(alt[0][1], 3)] if alt else None,
                      "evidence": rec["deterministic"]["evidence"][:6]},
             # the tool's top label is already in "tool"; drop it from the raw hints
-            "hints": shot_hints(feats, rec["deterministic"]["facts"], dl, dp).split("; 确定性初判=")[0],
+            "hints": shot_hints(feats, rec["deterministic"]["facts"], dl, dp, include_verdict=False),
             **({"motion": motion_facts} if motion_facts else {}),
             **({"aspects": {k: v["result"] for k, v in (rec.get("aspects") or {}).items() if v.get("result")}} if shoot_like else {}),
             # the sheet already holds the key frames; separate first / last frames would triple the image tokens
@@ -197,9 +219,7 @@ def build_tasks(breakdown: dict, out_dir: str) -> tuple[dict, dict]:
         s["tool"]["evidence"] = [e for e in s["tool"]["evidence"] if e not in common]
         if "aspects" in s:
             s["aspects"] = _strip_glosses(s["aspects"])
-    instructions = INSTRUCTIONS.replace("<PROMPT_LANG>", "英文" if breakdown.get("lang") == "en" else "中文")
-    if breakdown.get("lang") == "en":
-        instructions += "\n\n报告语言是英文：evidence、description、image_prompt、video_prompt 和其他自由文本都用英文写（video_prompt_en 可以和 video_prompt 相同）。"
+    instructions = review_instructions(breakdown.get("lang") or "zh")
     # run from the package directory: `tiles .` finds the video, so this file carries no local path
     tasks = {"instructions": instructions, "video": Path(str(video)).name, "storyboard": "storyboard.jpg",
              "zoom_cmd_cwd": "package root",
@@ -237,33 +257,33 @@ def _clean_split(sp) -> tuple[dict | None, str | None]:
         return None, None
     cuts_in, labels_in = sp.get("cuts"), sp.get("labels") or []
     if not isinstance(cuts_in, list) or not isinstance(labels_in, list):
-        return None, "split_suggestion 的 cuts / labels 要是列表"
+        return None, T("split_suggestion 的 cuts / labels 要是列表", "split_suggestion cuts / labels must be lists")
     try:
         cuts = [float(c) for c in cuts_in]
     except (TypeError, ValueError):
-        return None, "split_suggestion.cuts 里有不是数字的秒点"
+        return None, T("split_suggestion.cuts 里有不是数字的秒点", "split_suggestion.cuts contains a non-numeric timestamp")
     bad = [x for x in labels_in if x not in LABELS]
     if bad:
-        return None, f"split_suggestion.labels 有未知类别 {bad}（可选：{', '.join(LABELS)}）"
+        return None, T("split_suggestion.labels 有未知类别 {bad}（可选：{labels}）", "split_suggestion.labels has unknown categories {bad} (choose from: {labels})", bad=bad, labels=", ".join(LABELS))
     return {"cuts": sorted(cuts)[:12], "labels": list(labels_in)[:12], "note": str(sp.get("note", ""))[:300]}, None
 
 
 def _clean(ans: dict) -> tuple[dict | None, str | None]:
     probs = ans.get("label_probs") or {}
     if not isinstance(probs, dict):
-        return None, "label_probs 不是一个对象"
+        return None, T("label_probs 不是一个对象", "label_probs must be an object")
     bad = [k for k in probs if k not in LABELS]
     if bad:
-        return None, f"未知类别 {bad}（可选：{', '.join(LABELS)}）"
+        return None, T("未知类别 {bad}（可选：{labels}）", "unknown categories {bad} (choose from: {labels})", bad=bad, labels=", ".join(LABELS))
     vals = {}
     for k in LABELS:
         try:
             vals[k] = max(0.0, float(probs.get(k, 0) or 0))
         except (TypeError, ValueError):
-            return None, f"{k} 的概率不是数字"
+            return None, T("{k} 的概率不是数字", "probability for {k} is not numeric", k=k)
     total = sum(vals.values())
     if total <= 0:
-        return None, "label_probs 全为 0（没作答），跳过"
+        return None, T("label_probs 全为 0（没作答），跳过", "label_probs is all zero (unanswered); skipping")
     u = 1.0 / len(LABELS)
     soft = {k: AGENT_WEIGHT * v / total + (1 - AGENT_WEIGHT) * u for k, v in vals.items()}
     src = ans.get("image_source") if ans.get("image_source") in IMAGE_SOURCES else "unknown"
@@ -299,36 +319,42 @@ def _clean(ans: dict) -> tuple[dict | None, str | None]:
 
 
 def apply_answers(breakdown: dict, answers: dict, by: str | None = None) -> dict:
+    """Apply answers in the saved report language, preserving source text."""
+    with using(breakdown.get("lang") or "zh"):
+        return _apply_answers(breakdown, answers, by)
+
+
+def _apply_answers(breakdown: dict, answers: dict, by: str | None = None) -> dict:
     """Store answers on the shots (rec["review"]) and return a change log. Call finalize() afterwards."""
     applied, problems, changes, unanswered = [], [], [], []
     if not isinstance(answers, dict):  # the answers file is written by an agent: a wrong shape is reported, not raised
-        problems.append("答案文件不是一个对象")
+        problems.append(T("答案文件不是一个对象", "the answers file must contain an object"))
         answers = {}
     by = by or answers.get("by") or "agent"
     recs = {r["id"]: r for r in breakdown["shots"]}
     shots_in = answers.get("shots") or []
     if not isinstance(shots_in, list):
-        problems.append("shots 不是一个列表，跳过")
+        problems.append(T("shots 不是一个列表，跳过", "shots must be a list; skipping"))
         shots_in = []
     for ans in shots_in:
         if not isinstance(ans, dict):
-            problems.append("有一条答案不是一个对象，跳过")
+            problems.append(T("有一条答案不是一个对象，跳过", "a shot answer is not an object; skipping"))
             continue
         sid = ans.get("id")
         try:
             known = sid in recs
         except TypeError:  # an id that is a list / dict cannot be looked up
-            problems.append(f"{sid!r}: 镜头 id 不是字符串")
+            problems.append(T("{sid!r}: 镜头 id 不是字符串", "{sid!r}: shot id is not a string", sid=sid))
             continue
         probs = ans.get("label_probs") or {}
         if not isinstance(probs, dict):
-            problems.append(f"{sid}: label_probs 不是一个对象")
+            problems.append(T("{sid}: label_probs 不是一个对象", "{sid}: label_probs must be an object", sid=sid))
             continue
         if known and not any(probs.values()):
             unanswered.append(sid)  # left blank on purpose: listed once, not as a problem per shot
             continue
         if not known:
-            problems.append(f"{sid}: 没有这个镜头")
+            problems.append(T("{sid}: 没有这个镜头", "{sid}: unknown shot", sid=sid))
             continue
         clean, err = _clean(ans)
         if err:
@@ -353,22 +379,22 @@ def apply_answers(breakdown: dict, answers: dict, by: str | None = None) -> dict
             if not isinstance(a, dict) or not isinstance(a.get("is_overlay"), bool):
                 continue
             if "id" not in a:
-                problems.append("有一条贴纸答案没有 id，跳过")
+                problems.append(T("有一条贴纸答案没有 id，跳过", "a sticker answer has no id; skipping"))
                 continue
             aid = str(a["id"])
             if aid not in sticker_ids:
-                problems.append(f"{aid}: 没有这个贴纸")
+                problems.append(T("{aid}: 没有这个贴纸", "{aid}: unknown sticker", aid=aid))
                 continue
             clean_pk["stickers"][aid] = {"is_overlay": bool(a["is_overlay"]), "what": str(a.get("what", ""))[:80]}
         for a in pk.get("text") or []:
             if not isinstance(a, dict) or a.get("kind") not in kinds:
                 continue
             if "id" not in a:
-                problems.append("有一条包装文字答案没有 id，跳过")
+                problems.append(T("有一条包装文字答案没有 id，跳过", "a packaging-text answer has no id; skipping"))
                 continue
             aid = str(a["id"])
             if aid not in text_ids:
-                problems.append(f"{aid}: 没有这个包装文字")
+                problems.append(T("{aid}: 没有这个包装文字", "{aid}: unknown packaging text", aid=aid))
                 continue
             clean_pk["text"][aid] = a["kind"]
         if clean_pk["stickers"] or clean_pk["text"] or clean_pk["missed"]:

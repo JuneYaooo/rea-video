@@ -23,6 +23,7 @@ curve of the whole video (the rhythm). decompose reads it to split the shots and
 from __future__ import annotations
 
 import bisect
+import copy
 import json
 import math
 from concurrent.futures import ThreadPoolExecutor
@@ -33,6 +34,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
+from . import task_prompts_en as EN
+from .i18n import T, lang
 from .media import VideoInfo, iter_frames, video_info
 from .shots import FrameTrack, Shot
 from .util import fmt_time, read_json, write_json
@@ -127,6 +130,36 @@ INSTRUCTIONS = """你是视频节奏审阅员。这一步只找镜头怎么切�
 - 拿不准就选 unsure，会在那里逐帧放大再看一轮；不要猜。
 - 宁可多报 transition / unsure，也不要漏掉换场景的地方：每个场景的第一帧都是关键帧。"""
 GAP_RULES = INSTRUCTIONS[INSTRUCTIONS.index("按 JEV 格式回答"):].replace("（太小看不出是哪种就写 unsure，下一轮放大看）", "")
+
+
+def _localize_task(task: dict) -> dict:
+    """Refresh instructional fields without translating evidence or changing answers."""
+    task = {**task, "questions": copy.deepcopy(task["questions"]), "lang": lang()}
+    questions = task["questions"]
+    if task["id"] == "overview":
+        task["instructions"] = T(INSTRUCTIONS, EN.SURVEY_INSTRUCTIONS)
+        questions["shots_estimate"]["instructions"] = T(
+            "整条视频大约有多少个镜头 / 场景（数换场景的次数 + 1）；同时给 range",
+            "Approximately how many shots/scenes are in the whole video (scene changes + 1)? Also give range.",
+        )
+    elif task.get("stage") == "detail" or task["id"].startswith("kf_"):
+        task["instructions"] = T(DETAIL_INSTRUCTIONS, EN.SURVEY_DETAIL_INSTRUCTIONS)
+        questions["look"]["criteria"] = {k: T(v, EN.SURVEY_SOURCE_CRITERIA[k]) for k, v in SOURCE_CRITERIA.items()}
+        questions["shots"]["frames"]["criteria"] = {k: T(v, EN.SURVEY_KEY_ROLES[k]) for k, v in KEY_ROLES.items()}
+        questions["shots"]["missing"]["instructions"] = T(
+            '漏了关键帧的相邻两格，写成 "03-04"',
+            'Adjacent tiles containing a missed key frame, written as "03-04"',
+        )
+    else:
+        task["instructions"] = T(ZOOM_INSTRUCTIONS + GAP_RULES, EN.SURVEY_ZOOM_INSTRUCTIONS + EN.SURVEY_GAP_RULES)
+        questions["scenes"]["instructions"] = T(
+            '每块里按顺序出现的主体 / 场景："格子编号 名称, ..."',
+            'Subjects/scenes in each block, in order: "tile ID name, ..."',
+        )
+    if "gaps" in questions:
+        questions["gaps"]["criteria"] = {k: T(v, EN.SURVEY_GAP_CRITERIA[k]) for k, v in GAP_CRITERIA.items()}
+        questions["gaps"]["kinds"] = {k: T(v, EN.SURVEY_KINDS[k]) for k, v in KINDS.items()}
+    return task
 
 
 # ------------------------------------------------------------------ measurements -----------------------------------
@@ -428,7 +461,7 @@ def overview_task(video: str, info: VideoInfo, track: FrameTrack, shots: list[Sh
         _save(_grid(frames[sl], labels[sl], bars[sl], cuts[sl], cols=cols, tile_w=tw), sdir / name)
         images.append(f"survey/{name}")
     gaps = {f"g{k:02d}": [times[k], times[k + 1]] for k in range(n - 1)}
-    return {
+    return _localize_task({
         "id": "overview", "round": 1, "images": images, "instructions": INSTRUCTIONS,
         "state": {"duration": round(dur, 3), "tiles": n, "every": round(every, 3), "times": times,
                   "tool_cuts": [round(s.start, 3) for s in shots[1:]],
@@ -439,7 +472,7 @@ def overview_task(video: str, info: VideoInfo, track: FrameTrack, shots: list[Sh
         },
         "answer_template": {"shots_estimate": {"answer": None, "range": [None, None]}, "gaps": {}},
         "_gaps": gaps,
-    }
+    })
 
 
 def _zoom_frames(track: FrameTrack, a: int, z: int, score: np.ndarray, cap: int = ZOOM_MAX) -> list[int]:
@@ -495,14 +528,14 @@ def zoom_tasks(video: str, info: VideoInfo, track: FrameTrack, shots: list[Shot]
         _sheet([[blocks[k] for k in r] for r in rows], sdir / "zoom" / f"{tid}.jpg")
         ks = [k for r in rows for k in r]
         gaps = {g: v for k in ks for g, v in meta[k][0].items()}
-        tasks.append({
+        tasks.append(_localize_task({
             "id": tid, "round": rnd, "images": [f"survey/zoom/{tid}.jpg"], "instructions": ZOOM_INSTRUCTIONS + GAP_RULES,
             "state": {"windows": [meta[k][1] for k in ks]},
             "questions": {"scenes": {"type": "list", "per": "block", "ids": [meta[k][1]["id"] for k in ks],
                                      "instructions": "每块里按顺序出现的主体 / 场景：\"格子编号 名称, ...\""},
                           "gaps": {"type": "choice", "per": "gap", "ids": list(gaps), "criteria": GAP_CRITERIA, "kinds": KINDS}},
             "answer_template": {"scenes": {}, "gaps": {}}, "_gaps": gaps,
-        })
+        }))
     return tasks
 
 
@@ -550,14 +583,14 @@ def detail_tasks(video: str, info: VideoInfo, track: FrameTrack, sdir: Path, spa
         tid = f"kf_{p:02d}"
         _sheet([[blocks[k] for k in r] for r in rows], sdir / "detail" / f"{tid}.jpg")
         ks = [k for r in rows for k in r]
-        tasks.append({"id": tid, "stage": "detail", "images": [f"survey/detail/{tid}.jpg"], "instructions": DETAIL_INSTRUCTIONS,
+        tasks.append(_localize_task({"id": tid, "stage": "detail", "images": [f"survey/detail/{tid}.jpg"], "instructions": DETAIL_INSTRUCTIONS,
                       "state": {"shots": {rows_meta[k][0]: rows_meta[k][1] for k in ks},
                                 "pick_key_frames": [rows_meta[k][0] for k in ks if rows_meta[k][3]]},
                       "questions": {"look": {"type": "choice", "per": "sheet, a shot may differ", "criteria": SOURCE_CRITERIA},
                                     "shots": {"type": "per_shot", "frames": {"type": "choice", "per": "tile", "criteria": KEY_ROLES},
                                               "missing": {"type": "multi_choice", "instructions": "漏了关键帧的相邻两格，写成 \"03-04\""}}},
                       "answer_template": {"look": None, "shots": {}},
-                      "_frames": {rows_meta[k][0]: rows_meta[k][2] for k in ks}})
+                      "_frames": {rows_meta[k][0]: rows_meta[k][2] for k in ks}}))
     return tasks
 
 
@@ -772,7 +805,10 @@ def _load_task(sdir: Path, tid: str) -> dict | None:
     t = read_json(tp)
     t["_gaps"] = t.pop("gap_times", None) or {}
     t["_frames"] = t.pop("frame_index", None) or {}
-    return t
+    localized = _localize_task(t)
+    if localized != t:
+        _write_task(sdir, localized)
+    return localized
 
 
 def _reset(sdir: Path) -> None:
@@ -1105,8 +1141,10 @@ def load_timeline(out: Path, video: str | Path, info: VideoInfo) -> dict | None:
 def vlm_asker(client, lang_note: str = "") -> Asker:
     def ask(task: dict, images: list[Path]) -> dict:
         q = {k: task[k] for k in ("state", "questions")}
-        prompt = (f"{task['instructions']}\n\n{lang_note}\n请求：\n{json.dumps(q, ensure_ascii=False)}\n\n"
-                  f"只输出 JSON，形如 {json.dumps(task['answer_template'], ensure_ascii=False)}，gaps 里按 gap 编号填。")
+        prompt = (f"{task['instructions']}\n\n{lang_note}\n{T('请求：', 'Request:')}\n{json.dumps(q, ensure_ascii=False)}\n\n"
+                  + T("只输出 JSON，形如 {answer}，gaps 里按 gap 编号填。",
+                      "Return JSON only, in this shape: {answer}; fill gaps by gap ID.",
+                      answer=json.dumps(task["answer_template"], ensure_ascii=False)))
         got = client.ask_json(prompt, [(p, "image/jpeg") for p in images], max_tokens=2048)
         return got if isinstance(got, dict) else {}
     return ask

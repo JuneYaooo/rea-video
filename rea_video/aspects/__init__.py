@@ -9,6 +9,7 @@ import html
 import json
 
 from ..i18n import T, semi
+from ..prompts_en import ASPECT_QUESTIONS
 
 from . import framing, camera, lighting, grade, editing, fmt  # noqa: F401  (registration order matters)
 from .base import FILMED, OWN_FILMED, PHOTOGRAPHIC, REGISTRY, ShotCtx, get
@@ -36,12 +37,17 @@ def measure_shot(frames: list, faces: dict, features: dict, duration: float) -> 
 
 # ---------------------------------------------------------------- questions for image readers --------------------
 
+def _question(aspect, field) -> str:
+    """Keep built-in and extension questions local to the active report."""
+    return T(field.question, field.question_en or ASPECT_QUESTIONS.get(f"{aspect.key}.{field.key}"))
+
+
 def _fields(video: bool) -> dict[str, dict[str, str]]:
     out = {}
     for a in REGISTRY:
         fs = a.video_fields if video else a.shot_fields
         if fs:
-            out[a.key] = {f.key: f.question for f in fs}
+            out[a.key] = {f.key: _question(a, f) for f in fs}
     return out
 
 
@@ -60,7 +66,7 @@ def review_guide() -> str:
     lines = []
     for a in REGISTRY:
         for f in a.shot_fields:
-            lines.append(T("  {a}.{f}（{l}）：{q}", "  {a}.{f} ({l}): {q}", a=a.key, f=f.key, l=f.zh, q=f.question))
+            lines.append(T("  {a}.{f}（{l}）：{q}", "  {a}.{f} ({l}): {q}", a=a.key, f=f.key, l=f.zh, q=_question(a, f)))
     return "\n".join(lines)
 
 

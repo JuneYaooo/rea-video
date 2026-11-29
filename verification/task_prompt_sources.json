@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "pairs": [
+    {
+      "module": "survey",
+      "source": "GAP_CRITERIA",
+      "english": "SURVEY_GAP_CRITERIA",
+      "source_sha256": "3953fe939c42e267d331f617d8c404c1d93c997c9141bbfe70ca742a34939f33"
+    },
+    {
+      "module": "survey",
+      "source": "KEY_ROLES",
+      "english": "SURVEY_KEY_ROLES",
+      "source_sha256": "6c8ca77bb653a376b422bd4377fb8e1116d3ba13ec96a76aac872ea359c398c4"
+    },
+    {
+      "module": "survey",
+      "source": "DETAIL_INSTRUCTIONS",
+      "english": "SURVEY_DETAIL_INSTRUCTIONS",
+      "source_sha256": "f257c2c5ebfcd34e4024309784b088c7b9a5db49ff179c805d4484b5b620c90e"
+    },
+    {
+      "module": "survey",
+      "source": "ZOOM_INSTRUCTIONS",
+      "english": "SURVEY_ZOOM_INSTRUCTIONS",
+      "source_sha256": "d9f3caed43152db081ff2353cdc4de4f563bd80ebd1944a77151f3ff453616d6"
+    },
+    {
+      "module": "survey",
+      "source": "SOURCE_CRITERIA",
+      "english": "SURVEY_SOURCE_CRITERIA",
+      "source_sha256": "e904950806369de85d10bec845dd6ab34c0f0717ec93fb5260de09970ef9d1f0"
+    },
+    {
+      "module": "survey",
+      "source": "KINDS",
+      "english": "SURVEY_KINDS",
+      "source_sha256": "94561d60c255755308a88f3ec583bfa7098cbce057990662f71800b03eb4df49"
+    },
+    {
+      "module": "survey",
+      "source": "INSTRUCTIONS",
+      "english": "SURVEY_INSTRUCTIONS",
+      "source_sha256": "4a1e449af420701a1d0ff98ddddb16c5fe820b989e8f1779650fefbb0c942b55"
+    },
+    {
+      "module": "survey",
+      "source": "GAP_RULES",
+      "english": "SURVEY_GAP_RULES",
+      "source_sha256": "bec18e1fbe0f01278adc02553e2771872739f59c2043ffa908f4b65f76732603"
+    },
+    {
+      "module": "moments",
+      "source": "KIND_CRITERIA",
+      "english": "MOMENT_KIND_CRITERIA",
+      "source_sha256": "4aef92c9c28334a09488bfa768dec2a4165ba65d2f1e2b9751189a3227d8b963"
+    },
+    {
+      "module": "moments",
+      "source": "ROLE_CRITERIA",
+      "english": "MOMENT_ROLE_CRITERIA",
+      "source_sha256": "57d7711972b3b1ed968513d0f9b96e32a7fd7f809a909b478b8debcb741b26b5"
+    },
+    {
+      "module": "moments",
+      "source": "FIND_INSTRUCTIONS",
+      "english": "MOMENT_FIND_INSTRUCTIONS",
+      "source_sha256": "a4978d1a0e19c3d815b2aeb0bf0e13f1f8d4ea700ad28b33f7fd16ab1ad3d40e"
+    },
+    {
+      "module": "moments",
+      "source": "PIN_INSTRUCTIONS",
+      "english": "MOMENT_PIN_INSTRUCTIONS",
+      "source_sha256": "e4133d0d843e412f2454b5cc6a8d6b1de55ab242f0e14dd6cbdfee464d1756c5"
+    },
+    {
+      "module": "moments",
+      "source": "FRAME_INSTRUCTIONS",
+      "english": "MOMENT_FRAME_INSTRUCTIONS",
+      "source_sha256": "16b289531ae5c2bd447fd2b9c2fc43bf9aafeda020678baa068260034b05ead5"
+    },
+    {
+      "module": "moments",
+      "source": "EXPLAIN_INSTRUCTIONS",
+      "english": "MOMENT_EXPLAIN_INSTRUCTIONS",
+      "source_sha256": "14589506329c287fc4eabdb1e2131844e18be1335a999b2aab9dc68e2368cca3"
+    },
+    {
+      "module": "moments",
+      "source": "FOCUS",
+      "english": "MOMENT_FOCUS",
+      "source_sha256": "9e432f1d06c981be872c5153fd27e02be39fd081c909c655c076fb28d2039000"
+    },
+    {
+      "module": "moments",
+      "source": "VIDEO_NOTE",
+      "english": "MOMENT_VIDEO_NOTE",
+      "source_sha256": "dd3a7655133b1fbdd0211ba54893fdaf126af5eb2121529709ac688aa120246b"
+    }
+  ]
+}

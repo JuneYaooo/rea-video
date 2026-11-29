@@ -502,14 +502,46 @@ WHOLE_PROMPT = """你是短视频拆解专家。完整观看并**仔细收听**�
 
 
 from .aspects import prompt_block as _aspect_block  # noqa: E402
+from .i18n import lang as _report_lang, using as _using_lang  # noqa: E402
 from .narrative import ROLE_GUIDE as _ROLE_GUIDE, ROLES as _ROLES  # noqa: E402
 
-WHOLE_PROMPT = WHOLE_PROMPT.replace("<<NARRATIVE_ROLES>>", _ROLE_GUIDE).replace("<<NARRATIVE_ENUM>>", "|".join(_ROLES))
+_SHOT_TEMPLATE_ZH, _WHOLE_TEMPLATE_ZH = SHOT_PROMPT, WHOLE_PROMPT
 
 from .performance import GUIDE as _PERF_GUIDE  # noqa: E402
 
-SHOT_PROMPT = SHOT_PROMPT.replace("<<SHOT_ASPECTS>>", _aspect_block(video=False)).replace("<<PERFORMANCE>>", _PERF_GUIDE.replace("{", "{{").replace("}", "}}"))
-WHOLE_PROMPT = WHOLE_PROMPT.replace("<<VIDEO_ASPECTS>>", _aspect_block(video=True))
+def prompt_template(name: str) -> str:
+    """Compose guidance using the report language in the current task context.
+
+    Public Chinese constants remain available to existing integrations, but
+    execution must use this function so imports do not freeze the language.
+    """
+    from . import prompts_en
+
+    english = _report_lang() == "en"
+    if name == "SHOT_PROMPT":
+        text = prompts_en.SHOT_PROMPT if english else _SHOT_TEMPLATE_ZH
+        guide = prompts_en.PERFORMANCE_GUIDE if english else _PERF_GUIDE
+        return (text.replace("<<LABEL_GUIDE>>", prompts_en.LABEL_GUIDE)
+                .replace("<<CONFUSIONS>>", prompts_en.CONFUSIONS)
+                .replace("<<SHOT_ASPECTS>>", _aspect_block(video=False))
+                .replace("<<PERFORMANCE>>", guide.replace("{", "{{").replace("}", "}}")))
+    if name == "WHOLE_PROMPT":
+        text = prompts_en.WHOLE_PROMPT if english else _WHOLE_TEMPLATE_ZH
+        return (text.replace("<<NARRATIVE_ROLES>>", prompts_en.NARRATIVE_GUIDE if english else _ROLE_GUIDE)
+                .replace("<<NARRATIVE_ENUM>>", "|".join(_ROLES))
+                .replace("<<VIDEO_ASPECTS>>", _aspect_block(video=True)))
+    if name not in ("SOUND_NOTE", "SILENT_NOTE", "MUTE_NOTE", "TAKE_NOTE", "WHOLE_FRAMES_NOTE"):
+        raise KeyError(name)
+    if english:
+        return getattr(prompts_en, name)
+    if name == "MUTE_NOTE":
+        return SILENT_NOTE.replace("这一段没检测到人声，", "")
+    return globals()[name]
+
+
+with _using_lang("zh"):
+    SHOT_PROMPT = prompt_template("SHOT_PROMPT")
+    WHOLE_PROMPT = prompt_template("WHOLE_PROMPT")
 
 # An image-only reader (REA_VLM_MEDIA=frames, or "both" after the clip failed) gets one frame sheet per shot in the
 # whole-video pass, evenly sampled above this many, and is told so: sent a clip, it refuses it or answers "no video".
@@ -522,13 +554,15 @@ WHOLE_FRAMES_NOTE = ("\n\n这次没有附视频和音频：附上的是按时间
 WHOLE_SOUND_KEYS = ("narration", "music", "sfx", "ambience", "mix")
 
 
-def shot_hints(features: dict, facts: dict, det_top: str, det_prob: float) -> str:
+def shot_hints(features: dict, facts: dict, det_top: str, det_prob: float, *, include_verdict: bool = True) -> str:
     keys = ["noise_sigma", "temporal_noise", "flat_ratio", "palette95", "dup_ratio", "camera", "camera_traj",
             "net_zoom_pct", "parallax_score", "kenburns_score", "local_motion_ratio", "pose_change", "motion_regime"]
     parts = [f"{k}={features.get(k):.3g}" if isinstance(features.get(k), float) else f"{k}={features.get(k)}"
              for k in keys if features.get(k) is not None or k in ("noise_sigma", "camera", "dup_ratio")]
     parts.append(f"temporal_family={facts.get('temporal_family')}, pulldown={facts.get('pulldown')}, graphic_score={facts.get('graphic_score')}, fine_dark={facts.get('fine_dark')}, vector_fill={facts.get('vector_fill')}")
-    parts.append(f"确定性初判={det_top} ({det_prob:.0%})")
+    if include_verdict:
+        label = "deterministic_verdict" if _report_lang() == "en" else "确定性初判"
+        parts.append(f"{label}={det_top} ({det_prob:.0%})")
     return "; ".join(parts)
 
 
@@ -652,8 +686,10 @@ def prompt_lang_note() -> str:
     from .i18n import lang
 
     if lang() == "en":
-        return ("\n\nWrite every free-text value (evidence, description, style, summary, copy, prompts, aspects answers) in English. "
-                "Keep enum values exactly as listed. `image_prompt` and `video_prompt` in English; `video_prompt_en` may repeat it.")
+        return ("\n\nWrite generated explanations (evidence, description, style, summary, prompts and aspects answers) in English. "
+                "Preserve original spoken lines, OCR, captions, quoted source wording (including copy, text, overlay_text and lyrics_excerpt), "
+                "proper names, URLs and paths; do not translate source evidence. Keep schema keys and coded enum values exactly as listed. "
+                "Write image_prompt, video_prompt and motion_prompt in English; the corresponding _en fields may repeat them.")
     return ""
 
 

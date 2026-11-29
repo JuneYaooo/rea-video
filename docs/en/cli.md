@@ -1,6 +1,6 @@
 # CLI reference
 
-You usually don't need to type these commands: give an agent the repo and a video, and it calls them as described in [SKILL.md](../../skills/rea-video/SKILL.md). This page is for people who want to run the tool themselves or see what the agent is doing. For a guided path, start with [workflow.md](workflow.md).
+You usually don't need to type these commands: give an agent the repo and a video, and it calls them as described in the [English agent workflow](../../skills/rea-video/references/en/workflow.md). The single [SKILL.md entry point](../../skills/rea-video/SKILL.md) routes English requests there without installing another skill. This page is for people who want to run the tool themselves or see what the agent is doing. For a guided path, start with [workflow.md](workflow.md).
 
 ## Install
 
@@ -25,7 +25,7 @@ Claude Code can also install the skill as a plugin. The CLI still needs `pip ins
 
 The first decompose downloads the audio separation models to `~/.cache/rea-video/models`: about 67 MB for vocals and music, and about 149 MB for sound effects. A 30-second video takes about a minute without a VLM.
 
-Once the skill is installed, tell Claude Code, Codex or zcode something like "break down xxx.mp4 and tell me whether it's AI-made". The agent follows [SKILL.md](../../skills/rea-video/SKILL.md): check memory, decompose, review the frames, deliver from the template.
+Once the skill is installed, tell Claude Code, Codex or zcode something like "break down xxx.mp4 and tell me whether it's AI-made". The agent follows the [English workflow and its reference index](../../skills/rea-video/references/en/workflow.md): check memory, decompose, review the frames, deliver from the [complete English example](../../skills/rea-video/references/en/output-template.md).
 
 ## Quick start
 
@@ -144,7 +144,7 @@ Ingest ─► Decompose ─► Video IR ─► Plan ─► Reconstruct ─► Ve
 1. **Ingest**: probe, extract frames, separate audio.
 2. **Decompose**: deterministic CV and a VLM split the work. CV handles exact time and position: cuts, OCR tracks, segmentation, camera motion, beats, word alignment. The VLM handles meaning: shot intent, performance, style.
 3. **Video IR**: timeline → tracks → clips. Each clip is labeled with a render type (`code` / `gen` / `footage` / `audio`) and carries parameters, evidence and unknowns.
-4. **Plan**: reads the [capability map](../../rea_video/capabilities/README.md), routes each generation unit to primitives and models, and outputs a Shot Recipe with cost estimates and points that need user confirmation.
+4. **Plan**: reads the [capability map](../../rea_video/capabilities/README.en.md), routes each generation unit to primitives and models, and outputs a Shot Recipe with cost estimates and points that need user confirmation.
 5. **Reconstruct**: the code layer renders with tools such as Remotion, the generation layer calls models, the audio layer uses TTS, music and effects, and everything is composited.
 6. **Verify**: checks cut alignment, OCR text consistency, layout IoU, perceptual similarity, subject consistency, motion paths, beats and lip sync, and outputs a scorecard so an agent can loop on the worst shots.
 7. **Remix**: when swapping people, products, copy, language or aspect ratio, only the affected layers are re-rendered.

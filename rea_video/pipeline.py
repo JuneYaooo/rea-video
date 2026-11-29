@@ -26,7 +26,7 @@ from . import aspects
 from .faces import MIN_AREA, shot_faces
 from .visual import LABEL_SHORT, shot_sheet, storyboard
 from .i18n import T, join, semi, set_lang
-from .vlm import make_client, SHOT_PROMPT, SILENT_NOTE, SOUND_NOTE, TAKE_NOTE, WHOLE_FRAMES_NOTE, WHOLE_MAX_SHEETS, WHOLE_PROMPT, WHOLE_SOUND_KEYS, normalize_shot_result, normalize_whole, prompt_lang_note, shot_hints, take_results, vlm_note
+from .vlm import make_client, WHOLE_MAX_SHEETS, WHOLE_SOUND_KEYS, normalize_shot_result, normalize_whole, prompt_lang_note, prompt_template, shot_hints, take_results, vlm_note
 
 
 def _sha256_head(path: Path, limit: int = 64 << 20) -> str:
@@ -90,7 +90,7 @@ def ask_whole(client, video: Path, duration: float, shot_records: list[dict], ou
     sound. An image-only reader (REA_VLM_MEDIA=frames) gets each shot's frame sheet in order instead, and is told so:
     sent a clip, it refuses it or answers that it received no video. With the default "both", a clip that fails
     (refused in both attachment forms, too large, could not be cut) falls back to the sheets, as the per-shot calls do."""
-    prompt = WHOLE_PROMPT.format(shots=", ".join(f"{r['start']:.2f}" for r in shot_records))
+    prompt = prompt_template("WHOLE_PROMPT").format(shots=", ".join(f"{r['start']:.2f}" for r in shot_records))
     # a long video has more lines, effects and segments to list: a fixed budget cut
     # the answer off mid-JSON and the whole pass was paid for and lost
     budget = int(min(16000, max(6000, 2000 + 100 * duration)))
@@ -99,9 +99,10 @@ def ask_whole(client, video: Path, duration: float, shot_records: list[dict], ou
         picked = whole_sheets(shot_records, out)
         if not picked:
             raise RuntimeError("no shot frame sheets to send")
-        note = WHOLE_FRAMES_NOTE.format(
+        note = prompt_template("WHOLE_FRAMES_NOTE").format(
             n=len(picked), total=len(shot_records),
-            list="；".join(f"图 {k} = 镜头 {r['index']}（{r['start']:.2f}–{r['end']:.2f} 秒）" for k, r in enumerate(picked, start=1)))
+            list="; ".join(T("图 {k} = 镜头 {i}（{a:.2f}–{z:.2f} 秒）", "Image {k} = shot {i} ({a:.2f}-{z:.2f}s)",
+                              k=k, i=r["index"], a=r["start"], z=r["end"]) for k, r in enumerate(picked, start=1)))
         raw = client.ask_json(prompt + note + prompt_lang_note(), [(out / r["assets"]["sheet"], "image/jpeg") for r in picked],
                               max_tokens=budget)
         if not isinstance(raw, dict):
@@ -400,12 +401,17 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
                               (out / last["assets"]["last_frame"], "image/jpeg")]
                 lead = max(unit, key=lambda r: r["duration"])
                 dl, dp = top(lead["deterministic"]["probs"])
-                prompt = SHOT_PROMPT.format(hints=shot_hints(lead["features"], lead["deterministic"]["facts"], dl, dp))
+                prompt = prompt_template("SHOT_PROMPT").format(hints=shot_hints(lead["features"], lead["deterministic"]["facts"], dl, dp))
                 if len(unit) > 1:
-                    prompt += TAKE_NOTE.format(n=len(unit), cuts=", ".join(f"{r['start'] - first['start']:.2f}" for r in unit[1:]))
+                    prompt += prompt_template("TAKE_NOTE").format(n=len(unit), cuts=", ".join(f"{r['start'] - first['start']:.2f}" for r in unit[1:]))
                 spoken = speaks_in(audio, first["start"], first["start"] + min(span, 12.0))
+                sound_note = prompt_template("SOUND_NOTE")
+                silent_note = prompt_template("SILENT_NOTE")
+                mute_note = prompt_template("MUTE_NOTE")
                 if client.media in ("both", "video"):
-                    prompt += SOUND_NOTE if spoken else SILENT_NOTE
+                    prompt += sound_note if spoken else silent_note
+                else:
+                    prompt += mute_note
                 prompt += prompt_lang_note()
                 fallback = None
                 try:
@@ -418,14 +424,14 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
                     if spoken and client.media in ("both", "video"):  # an endpoint that refuses a clip with sound still gets the picture
                         try:
                             clip = cut_clip(video, first["start"], min(span, 12.0), out / "clips" / f"{first['id']}_mute.mp4", width=480)
-                            raw = client.ask_json(prompt.replace(SOUND_NOTE, SILENT_NOTE.replace("这一段没检测到人声，", "")),
+                            raw = client.ask_json(prompt.replace(sound_note, mute_note),
                                                   [(clip, "video/mp4")] + [m for m in media if m[1] != "video/mp4"])
                             fallback = "mute_clip"
                         except Exception as exc2:  # noqa: BLE001
                             exc = exc2
                     if raw is None and client.media == "both":
                         try:
-                            raw = client.ask_json(prompt, [m for m in media if m[1] != "video/mp4"])
+                            raw = client.ask_json(prompt.replace(sound_note, mute_note), [m for m in media if m[1] != "video/mp4"])
                             fallback = "frames_only"
                         except Exception as exc2:  # pragma: no cover
                             exc = exc2
