@@ -251,7 +251,7 @@ def load_env_files(paths: Iterable[str | Path]) -> list[str]:
         p = Path(raw).expanduser()
         if not p.is_file():
             continue
-        for line in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+        for line in p.read_text(encoding="utf-8-sig", errors="ignore").splitlines():
             line = line.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
