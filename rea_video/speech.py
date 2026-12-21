@@ -8,6 +8,8 @@ makes a recognizer invent words.
 
 SenseVoice has no Bengali: it hears Bengali as English, Japanese or Korean and writes nonsense in those. `--asr-lang bn`
 ($REA_ASR_LANG) swaps in a Bengali streaming zipformer (about 90 MB, from Vosk) behind the same voice-activity cuts.
+It has no Spanish either, and does the same to it: `--asr-lang es` swaps in a Spanish FastConformer (about 107 MB, from
+NVIDIA), which also writes punctuation and capitals.
 
 The text is a machine transcript. On-screen subtitles and a VLM's transcript outrank it wherever they exist.
 """
@@ -41,6 +43,11 @@ LANGS = ("zh", "en", "ja", "ko", "yue")
 BN_MODEL_DIR = "sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09"
 BN_ARCHIVE_SHA256 = "1bc89d81ee33ba7ddef8454736aeeb55e3cc1593274272485c6da342202b4b18"
 BN_MODEL_FILES = ("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt")
+# --asr-lang es: nvidia/stt_es_fastconformer_hybrid_large_pc (CC-BY-4.0), its transducer half exported to int8
+ES_MODEL_DIR = "sherpa-onnx-nemo-fast-conformer-transducer-es-1424-int8"
+ES_ARCHIVE_SHA256 = "d6d29ffd560c366da1b177b71e79d8733a9a9910dd1ace282d9bfae94e056210"
+ES_MODEL_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+ES_EDGE_PAD_S = 0.3  # silence around a stretch: cut right at the voice, this model often misses the first word
 TAIL_PAD_S = 0.66  # silence fed after a stretch: a streaming encoder holds back its last frames until it sees what follows
 
 
@@ -86,8 +93,9 @@ def _ensure_archive(model_dir: str, archive_sha256: str, files: tuple[str, ...],
                 raise OSError(f"checksum mismatch for {model_dir}.tar.bz2")
             stage.mkdir()
             with tarfile.open(arc, "r:bz2") as tar:
+                packed = {m.name.removeprefix("./"): m for m in tar.getmembers()}  # some archives store "./model/file"
                 for name in files:  # only the files needed, written under our own names: no archive path is trusted
-                    src = tar.extractfile(f"{model_dir}/{name}")
+                    src = tar.extractfile(packed[f"{model_dir}/{name}"])
                     if src is None:
                         raise OSError(f"{name} missing from the model archive")
                     with open(stage / name, "wb") as f:
@@ -118,6 +126,12 @@ def ensure_bn_models() -> tuple[Path, Path]:
     """-> (folder with the Bengali zipformer's encoder / decoder / joiner / tokens, vad model)."""
     vad = _ensure_vad()
     return _ensure_archive(BN_MODEL_DIR, BN_ARCHIVE_SHA256, BN_MODEL_FILES, "90 MB"), vad
+
+
+def ensure_es_models() -> tuple[Path, Path]:
+    """-> (folder with the Spanish FastConformer's encoder / decoder / joiner / tokens, vad model)."""
+    vad = _ensure_vad()
+    return _ensure_archive(ES_MODEL_DIR, ES_ARCHIVE_SHA256, ES_MODEL_FILES, "107 MB"), vad
 
 
 def _stretches(x: np.ndarray, vad_model: Path) -> list[tuple[float, np.ndarray]]:
@@ -192,10 +206,12 @@ def _sentences(start: float, end: float, text: str) -> list[dict]:
     return out
 
 
-def _decode(rec, samples: np.ndarray, streaming: bool) -> tuple[str, str, str, str]:
+def _decode(rec, samples: np.ndarray, streaming: bool, edge_pad_s: float = 0.0) -> tuple[str, str, str, str]:
     """One spoken stretch -> (text, language heard, emotion heard, sound event heard: laughter / applause / cry); the last
     three empty when the recognizer does not say."""
     st = rec.create_stream()
+    if edge_pad_s:
+        samples = np.pad(samples, int(edge_pad_s * SR))
     st.accept_waveform(SR, samples)
     if streaming:
         st.accept_waveform(SR, np.zeros(int(TAIL_PAD_S * SR), dtype=np.float32))
@@ -210,8 +226,8 @@ def _decode(rec, samples: np.ndarray, streaming: bool) -> tuple[str, str, str, s
 
 def transcribe(audio: str | Path, language: str | None = None, threads: int = 2, turns: list[dict] | None = None) -> dict:
     """{"ok", "engine", "language", "lines": [{"start", "end", "text"}]}; ok=False with a reason when it cannot run.
-    language: None follows --asr-lang ($REA_ASR_LANG, default auto); "bn" is the Bengali model, anything else is a hint
-    for SenseVoice ("auto" lets it detect each line).
+    language: None follows --asr-lang ($REA_ASR_LANG, default auto); "bn" and "es" are the Bengali and Spanish models,
+    anything else is a hint for SenseVoice ("auto" lets it detect each line).
     turns: who speaks when (speakers.diarize). A stretch of speech is then cut where the speaker changes, so two
     people answering each other without a pause become two lines, and every line carries its "speaker"."""
     if not available():
@@ -229,6 +245,12 @@ def transcribe(audio: str | Path, language: str | None = None, threads: int = 2,
                 tokens=str(d / "tokens.txt"), encoder=str(d / "encoder.onnx"), decoder=str(d / "decoder.onnx"),
                 joiner=str(d / "joiner.onnx"), num_threads=threads, sample_rate=SR, feature_dim=80)
             engine = "zipformer-bn-vosk (sherpa-onnx)"
+        elif lang == "es":
+            d, vad_model = ensure_es_models()
+            rec = sherpa_onnx.OfflineRecognizer.from_transducer(
+                tokens=str(d / "tokens.txt"), encoder=str(d / "encoder.int8.onnx"), decoder=str(d / "decoder.int8.onnx"),
+                joiner=str(d / "joiner.int8.onnx"), num_threads=threads, model_type="nemo_transducer")
+            engine = "fastconformer-es-int8 (sherpa-onnx)"
         else:
             model, tokens, vad_model = ensure_models()
             rec = sherpa_onnx.OfflineRecognizer.from_sense_voice(model=str(model), tokens=str(tokens), num_threads=threads, use_itn=True,
@@ -236,7 +258,7 @@ def transcribe(audio: str | Path, language: str | None = None, threads: int = 2,
             engine = "sensevoice-small-int8 (sherpa-onnx)"
         lines, langs = [], []
         for start, samples in _by_speaker(_stretches(x, vad_model), turns):
-            text, heard, emotion, event = _decode(rec, samples, streaming=lang == "bn")
+            text, heard, emotion, event = _decode(rec, samples, streaming=lang == "bn", edge_pad_s=ES_EDGE_PAD_S if lang == "es" else 0.0)
             if len(text.strip("。，、！？.,!? ")) < 1:
                 continue
             got = _sentences(start, start + len(samples) / SR, text)
@@ -257,7 +279,7 @@ def transcribe(audio: str | Path, language: str | None = None, threads: int = 2,
     except Exception as exc:  # offline on first use, a broken wheel: the breakdown goes on without a transcript
         LOG.warning("speech recognition failed: %s", str(exc)[:200])
         return {"ok": False, "reason": f"{type(exc).__name__}: {str(exc)[:120]}"}
-    return {"ok": True, "engine": engine, "language": "bn" if lang == "bn" else (max(set(langs), key=langs.count) if langs else ""),
+    return {"ok": True, "engine": engine, "language": lang if lang in ("bn", "es") else (max(set(langs), key=langs.count) if langs else ""),
             "lines": lines}
 
 
