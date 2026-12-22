@@ -730,7 +730,7 @@ def _windows(task: dict, gaps: dict, rnd: int = 1, track: FrameTrack | None = No
     pick = [g for g in ids if zoom(g)]
     runs: list[list[str]] = []
     for g in pick:
-        if runs and ids.index(g) == ids.index(runs[-1][-1]) + 1:
+        if runs and ids.index(g) == ids.index(runs[-1][-1]) + 1 and abs(task["_gaps"][g][0] - task["_gaps"][runs[-1][-1]][1]) <= 1e-3:
             runs[-1].append(g)
         else:
             runs.append([g])
