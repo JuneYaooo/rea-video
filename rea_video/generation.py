@@ -361,7 +361,9 @@ def _clips(ranges: list[list[float]], each: float) -> list[list[list[float]]]:
 _WORD_NUMS = ("ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE")
 _STATIC_ZH_RE = re.compile(r"^(?:(?:竖屏|横屏|方屏)(?:\s*\d+:\d+)?[，,；;\s]*)*(?:(?:大?远景|大?全景|中近景|中全景|中景|近景|大?特写|平视|略?[俯仰]拍|顶拍)[，,。；;\s]*)+")
 _STATIC_EN_RE = re.compile(r"^(?:(?:vertical|horizontal|square)(?:\s*\d+:\d+)?[,;.\s]*)*(?:(?:extreme\s+|medium\s+)?(?:wide|full|medium|close-up)(?:\s+shot)?[,;.\s]*|(?:eye-level|slightly\s+(?:high|low)\s+angle|high\s+angle|low\s+angle|top-down)[,;.\s]*)+", re.I)
-_LANG_MAP = {"zh": "Chinese", "en": "English", "ja": "Japanese", "ko": "Korean", "es": "Spanish", "fr": "French"}
+# the languages MiniMax H3 lists as stable, plus Bengali (--asr-lang bn)
+_LANG_MAP = {"zh": "Chinese", "en": "English", "ja": "Japanese", "ko": "Korean", "es": "Spanish", "fr": "French",
+             "de": "German", "it": "Italian", "pt": "Portuguese", "ru": "Russian", "ar": "Arabic", "bn": "Bengali"}
 _REAL_FACE_LABELS = ("live_action", "film_footage", "avatar")
 
 
@@ -406,7 +408,8 @@ def _shot_audio(b: dict | None, r: dict, want_dialogue: bool, want_sfx: bool) ->
         return [], []
     dlg: list[dict] = []
     if want_dialogue:
-        narr_lang = str(((b.get("whole_video_vlm") or {}).get("narration") or {}).get("language") or "")
+        narr_lang = str(((b.get("whole_video_vlm") or {}).get("narration") or {}).get("language")
+                        or (b.get("speech") or {}).get("language") or "")
         for idx, ln in enumerate(entities.script(b), 1):
             a, z = ln.get("start"), ln.get("end")
             if isinstance(a, (int, float)) and isinstance(z, (int, float)) and r["start"] <= (a + z) / 2 < r["end"]:
