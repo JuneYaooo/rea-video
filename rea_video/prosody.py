@@ -14,7 +14,7 @@ import numpy as np
 from .i18n import LangDict, T
 
 FRAME_S, HOP_S = 0.04, 0.02
-SLOW, FAST = {"zh": 3.5, "en": 2.0}, {"zh": 6.5, "en": 3.3}  # characters / words per second
+SLOW, FAST = {"zh": 3.5, "en": 2.0, "bn": 1.3}, {"zh": 6.5, "en": 3.3, "bn": 2.1}  # characters / words per second (a Bengali word takes longer to say)
 FLAT_ST, WIDE_ST = 2.5, 10.0  # pitch spread inside a line (10th to 90th percentile, semitones); voiced cartoons sit at 8-11
 SPREAD_ST = 3.0  # spread against the median line: what sets one line apart in an already lively voice
 LOUD_DB, HIGH_ST, PAUSE_S = 4.0, 2.0, 0.6  # against the median line (same speaker for pitch)
@@ -43,7 +43,8 @@ def units(text: str) -> tuple[int, str]:
     n = len(_CJK.findall(text or ""))
     if n:
         return n, "zh"
-    return len(re.findall(r"[A-Za-z0-9']+", text or "")), "en"
+    n = len(re.findall(r"[A-Za-z0-9'\u00c0-\u024f\u0980-\u09ff]+", text or ""))
+    return n, "bn" if re.search(r"[\u0980-\u09ff]", text or "") else "en"
 
 
 def _frames(x: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
