@@ -364,6 +364,7 @@ _STATIC_EN_RE = re.compile(r"^(?:(?:vertical|horizontal|square)(?:\s*\d+:\d+)?[,
 # the languages MiniMax H3 lists as stable, plus Bengali (--asr-lang bn)
 _LANG_MAP = {"zh": "Chinese", "en": "English", "ja": "Japanese", "ko": "Korean", "es": "Spanish", "fr": "French",
              "de": "German", "it": "Italian", "pt": "Portuguese", "ru": "Russian", "ar": "Arabic", "bn": "Bengali"}
+_NON_LATIN = ("zh", "ja", "ko", "ru", "ar", "bn")
 _REAL_FACE_LABELS = ("live_action", "film_footage", "avatar")
 
 
@@ -399,7 +400,11 @@ def _line_lang(text: str, default_code: str = "") -> str:
         return "Korean"
     if re.search(r"[\u3400-\u9fff]", text):
         return "Chinese"
-    return _LANG_MAP.get(default_code.lower(), "English")
+    code = default_code.lower()
+    letters = [c for c in text if c.isalpha()]
+    if code in _NON_LATIN and letters and all(c.isascii() for c in letters):
+        return "English"  # an English line in a video spoken in a language with another script
+    return _LANG_MAP.get(code, "English")
 
 
 def _shot_audio(b: dict | None, r: dict, want_dialogue: bool, want_sfx: bool) -> tuple[list[dict], list[str]]:
