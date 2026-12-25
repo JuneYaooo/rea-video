@@ -86,18 +86,24 @@ def whole_sheets(shot_records: list[dict], out: Path, limit: int = WHOLE_MAX_SHE
     return [have[int(i * step)] for i in range(limit)]
 
 
-def whole_reader(client, cache_dir: Path | None = None):
-    """The reader of the whole-video pass: REA_VLM_WHOLE_READER=agy names one that watches and hears the whole
-    clip (story, who says which line, how it is said), for a shot reader that only sees frames; else the shot reader."""
-    name = os.getenv("REA_VLM_WHOLE_READER", "").strip().lower()
-    if name == "agy":
+def whole_readers(client, cache_dir: Path | None = None) -> list:
+    """Who reads the whole video, in order: REA_VLM_WHOLE_READER names readers that watch and hear the whole clip
+    (story, who says which line, how it is said), for a shot reader that only sees frames: "agy", "codex" or both,
+    comma-separated, the next one asked when one cannot answer. The shot reader is always last."""
+    readers = []
+    for name in dict.fromkeys(os.getenv("REA_VLM_WHOLE_READER", "").lower().replace(" ", "").split(",")):
         try:
-            from .agy import AgyClient
+            if name == "agy":
+                from .agy import AgyClient
 
-            return AgyClient(cache_dir)
-        except Exception as exc:  # noqa: BLE001  not installed: the shot reader reads the whole video
-            LOG.warning("whole reader agy unavailable (%s); the shot reader reads the whole video", str(exc)[:120])
-    return client
+                readers.append(AgyClient(cache_dir))
+            elif name == "codex":
+                from .codex import CodexClient
+
+                readers.append(CodexClient(cache_dir))
+        except Exception as exc:  # noqa: BLE001  not installed: the next one reads the whole video
+            LOG.warning("whole reader %s unavailable (%s); the next one reads the whole video", name, str(exc)[:120])
+    return [*readers, client]
 
 
 def poster_note(meta: dict | None) -> str:
@@ -114,14 +120,15 @@ def poster_note(meta: dict | None) -> str:
 
 
 def ask_whole(client, video: Path, duration: float, shot_records: list[dict], out: Path,
-              meta: dict | None = None) -> tuple[dict, str]:
+              meta: dict | None = None, sheets: bool = True) -> tuple[dict, str]:
     """The whole-video VLM pass: (raw answer, what it was given: "clip" / "clip_silent" (watched, not heard) / "frames" /
     "frames_fallback").
 
     A reader that takes video (Gemini, REA_VLM_MEDIA=both or video) watches a low-res copy of the whole video with its
     sound. An image-only reader (REA_VLM_MEDIA=frames) gets each shot's frame sheet in order instead, and is told so:
     sent a clip, it refuses it or answers that it received no video. With the default "both", a clip that fails
-    (refused in both attachment forms, too large, could not be cut) falls back to the sheets, as the per-shot calls do."""
+    (refused in both attachment forms, too large, could not be cut) falls back to the sheets, as the per-shot calls do.
+    ``sheets`` False: another reader that can hear is asked next, so a failed clip is an error."""
     prompt = WHOLE_PROMPT.format(shots=", ".join(f"{r['start']:.2f}" for r in shot_records)) + poster_note(meta)
     # a long video has more lines, effects and segments to list: a fixed budget cut
     # the answer off mid-JSON and the whole pass was paid for and lost
@@ -158,7 +165,7 @@ def ask_whole(client, video: Path, duration: float, shot_records: list[dict], ou
             return raw, "clip_silent"
         return raw, "clip"
     except Exception as exc:  # noqa: BLE001
-        if client.media != "both":
+        if client.media != "both" or not sheets:
             raise
         LOG.warning("whole-video pass: the clip was not read (%s); asking again with the shots' frame sheets", str(exc)[:120])
         return with_sheets(), "frames_fallback"
@@ -557,13 +564,14 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
             reads: list = []
             got_whole: dict = {}
             if whole_vlm:
-                listener = whole_reader(client, vlm_cache(out))
+                listeners = whole_readers(client, vlm_cache(out))
 
                 def run_whole() -> None:
                     # the whole video is read by a reader that hears it when one is named; the shot reader otherwise
-                    for reader in dict.fromkeys([listener, client]):
+                    for reader in listeners:
                         try:
-                            got_whole["raw"], vlm_info["whole_media"] = ask_whole(reader, video, info.duration, shot_records, out, platform_meta)
+                            got_whole["raw"], vlm_info["whole_media"] = ask_whole(
+                                reader, video, info.duration, shot_records, out, platform_meta, sheets=reader is listeners[-1])
                             vlm_info["whole_model"] = reader.describe()
                             return
                         except Exception as exc:
