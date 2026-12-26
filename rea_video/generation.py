@@ -32,6 +32,7 @@ from .camera_track import facts as camera_facts
 from .classify import LABEL_ZH
 from .i18n import T, join, lang, model_name, semi, shot_ids, using
 from .plan import camera_move_words, framing_words, hailuo_bracket, shot_prompts, with_acting
+from .util import read_json
 
 REF_CLIP_S = 15.0  # one reference video: Seedance / Kling take clips up to about 15 s each
 SHORT_UNIT_S = 3.0  # a call this short on its own is unstable and wasteful
@@ -154,7 +155,7 @@ def load_prompts(out: Path) -> dict[str, str]:
     """remake/prompts.json: {"G1": "<final prompt>"}, written for the chosen model's own format."""
     p = Path(out) / PROMPTS_FILE
     try:
-        got = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
+        got = read_json(p) if p.is_file() else {}
     except (OSError, ValueError):
         return {}
     return {k: v for k, v in got.items() if isinstance(v, str) and v.strip()} if isinstance(got, dict) else {}
