@@ -25,6 +25,7 @@ from __future__ import annotations
 import bisect
 import json
 import math
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
@@ -35,7 +36,7 @@ from PIL import Image, ImageDraw
 
 from .media import VideoInfo, iter_frames, video_info
 from .shots import FrameTrack, Shot
-from .util import fmt_time, read_json, write_json
+from .util import LOG, fmt_time, read_json, sha256_file, write_json
 from .visual import _font, _to_pil
 
 VERSION = 4
@@ -372,13 +373,16 @@ def _gap_bars(track: FrameTrack, times: list[float], score: np.ndarray, cut_fram
 # ------------------------------------------------------------------ rounds -----------------------------------------
 
 def _source(video: str, info: VideoInfo) -> dict:
-    # the file name only: this lands in the package, which gets shared
-    return {"path": Path(str(video)).name, "duration": round(info.duration, 3), "size": [info.width, info.height], "fps": round(info.fps, 3)}
+    path = Path(video)
+    return {"path": path.name, "sha256": sha256_file(path), "duration": round(info.duration, 3),
+            "size": [info.width, info.height], "fps": round(info.fps, 3)}
 
 
-def _same_source(a: dict | None, b: dict) -> bool:
-    """Older packages stored the full path: they still count as the same video."""
-    return bool(a) and {**a, "path": Path(str(a.get("path") or "")).name} == b
+def _same_source(saved: dict, source: dict) -> bool:
+    previous = saved.get("source") or {}
+    if saved and not previous.get("sha256"):
+        LOG.warning("Cannot verify the old survey source. Run rea-video survey to reconfirm the answers.")
+    return saved.get("version") == VERSION and previous == source
 
 
 def overview_every(track: FrameTrack, shots: list[Shot], dur: float) -> float:
@@ -776,9 +780,18 @@ def _load_task(sdir: Path, tid: str) -> dict | None:
 
 
 def _reset(sdir: Path) -> None:
+    backup = None
     for d in (sdir, sdir / "zoom", sdir / "detail"):
         for p in [*d.glob("*.json"), *d.glob("*.jpg")]:
-            p.unlink()
+            if not p.name.endswith(".answer.json"):
+                p.unlink()
+                continue
+            if backup is None:
+                backup = Path(tempfile.mkdtemp(prefix="previous-", dir=sdir))
+                LOG.warning("Survey source or version changed. Reconfirm answers saved in %s", backup)
+            dest = backup / p.relative_to(sdir)
+            dest.parent.mkdir(exist_ok=True)
+            p.rename(dest)
 
 
 def run(video: str | Path, out: Path, track: FrameTrack, shots: list[Shot], info: VideoInfo | None = None,
@@ -795,7 +808,7 @@ def run(video: str | Path, out: Path, track: FrameTrack, shots: list[Shot], info
     src = _source(video, info)
     meta_p = sdir / "survey.json"
     meta = read_json(meta_p) if meta_p.is_file() else {}
-    if not _same_source(meta.get("source"), src) or meta.get("version") != VERSION:
+    if not _same_source(meta, src):
         _reset(sdir)
         meta = {"version": VERSION, "source": src, "rounds": [["overview"]]}
         _write_task(sdir, overview_task(video, info, track, shots, sdir))
@@ -1101,7 +1114,7 @@ def load_timeline(out: Path, video: str | Path, info: VideoInfo) -> dict | None:
         tl = read_json(p)
     except (OSError, ValueError):
         return None
-    return tl if _same_source(tl.get("source"), _source(str(video), info)) and tl.get("version") == VERSION else None
+    return tl if _same_source(tl, _source(str(video), info)) else None
 
 
 # ------------------------------------------------------------------ VLM ------------------------------------------
