@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections import Counter
 from pathlib import Path
 
 from .readings import shot_description, shot_overlay_text
@@ -201,12 +202,19 @@ def _readers(b: dict) -> str:
         n = sum(1 for r in b["shots"] if r.get("vlm"))
         bits.append(T("AI 看图 {n}/{m} 镜", "AI image reading {n}/{m} shots", n=n, m=len(b["shots"])))
     if rv.get("shots"):
-        by = str(rv.get("by") or "agent")
-        # say who looked: an AI assistant's review is not a person checking the shots
-        if any(a in by.lower() for a in _AGENTS):
-            bits.append(T("AI 助手看图复核 {n} 镜", "AI assistant reviewed {n} shots", n=rv["shots"]))
-        else:
-            bits.append(T("{by} 看图复核 {n} 镜", "{by} reviewed {n} shots", by=by, n=rv["shots"]))
+        from .review import shot_reviewers
+
+        def credit(by: str) -> str:
+            return "agent" if any(a in by.lower() for a in _AGENTS) else by
+
+        counts = Counter(map(credit, shot_reviewers(b)))
+        if not counts:
+            counts[credit(str(rv.get("by") or "agent"))] = rv["shots"]
+        for by, n in counts.items():
+            if by == "agent":
+                bits.append(T("AI 助手看图复核 {n} 镜", "AI assistant reviewed {n} shots", n=n))
+            else:
+                bits.append(T("{by} 看图复核 {n} 镜", "{by} reviewed {n} shots", by=by, n=n))
     if any(r["base"]["decided_by"] == "user" for r in b["shots"]):
         bits.append(T("用户纠正", "user corrections"))
     out = " + ".join(bits)

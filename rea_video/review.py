@@ -304,6 +304,12 @@ def _clean(ans: dict) -> tuple[dict | None, str | None]:
                          if isinstance(e, dict) and e.get("kind") in EDIT_KINDS]}, None
 
 
+def shot_reviewers(breakdown: dict) -> list[str]:
+    """One reviewer per answered shot, in shot order."""
+    return [str(review.get("_by") or "agent") for rec in breakdown["shots"]
+            if (review := rec.get("review")) and review.get("label_probs")]
+
+
 def apply_answers(breakdown: dict, answers: dict, by: str | None = None) -> dict:
     """Store review answers and return which parts applied. Call finalize() afterwards."""
     applied, problems, changes, unanswered = [], [], [], []
@@ -399,7 +405,10 @@ def apply_answers(breakdown: dict, answers: dict, by: str | None = None) -> dict
         cast["by"] = by
         breakdown["review_cast"] = cast
         video_applied.append("cast")
-    breakdown.setdefault("analysis", {})["review"] = {"by": by, "shots": len(applied), "of": len(breakdown["shots"]),
-                                                       "time": time.strftime("%Y-%m-%d %H:%M"), "problems": problems}
+    reviewers = shot_reviewers(breakdown)
+    breakdown.setdefault("analysis", {})["review"] = {
+        "by": ", ".join(dict.fromkeys(reviewers)) or by, "shots": len(reviewers), "of": len(breakdown["shots"]),
+        "time": time.strftime("%Y-%m-%d %H:%M"), "problems": problems,
+    }
     return {"applied": applied, "problems": problems, "unanswered": unanswered, "before": dict(changes),
             "packaging": pk_applied, "video": video_applied}
