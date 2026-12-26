@@ -12,7 +12,7 @@ import shlex
 from pathlib import Path
 from typing import Any
 
-from .util import BREAKDOWN, _is_rooted_path, _path_name, _portable_breakdown, _sources_file, _source_key, dumps_rows
+from .util import BREAKDOWN, _is_rooted_path, _load_sources, _path_name, _portable_breakdown, _sources_file, _source_key, dumps_rows
 
 TEXT = {".json", ".md", ".html", ".txt", ".vtt", ".yaml", ".yml", ".csv", ".ass", ".srt", ".jsonl"}
 JSON_SUFFIXES = {".json", ".jsonl"}
@@ -123,9 +123,10 @@ def _replace(path: Path, text: str) -> None:
     tmp.replace(path)
 
 
-def _remembered(src: dict) -> bool:
+def _remembered(src: dict, path: Path) -> bool:
+    """The current video path must be on disk before its absolute path is removed from the package."""
     try:
-        return bool(json.loads(_sources_file().read_text(encoding="utf-8")).get(_source_key(src)))
+        return _load_sources(_sources_file()).get(_source_key(src)) == str(path.resolve())
     except (OSError, ValueError):
         return False
 
@@ -146,7 +147,7 @@ def clean_package(root: Path, apply: bool = False) -> dict:
         res["cleaned"].append(BREAKDOWN)
         if apply:
             new = _portable_breakdown(b, root)  # also records where the video is
-            if source_is_local and Path(src_path).is_absolute() and Path(src_path).is_file() and not _remembered(src):
+            if source_is_local and Path(src_path).is_absolute() and Path(src_path).is_file() and not _remembered(src, Path(src_path)):
                 res["error"] = f"could not record the source video in {_sources_file()}; package left as it was"
                 res["cleaned"] = []
                 return res
