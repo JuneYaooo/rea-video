@@ -173,18 +173,34 @@ def boundary_f1(pred: list[float], gt: list[float], tol: float = 0.1, ignore: li
     neither right nor wrong. `spans`: for each predicted boundary, the (start, end) of its transition when it is
     more than a cut; a labelled cut anywhere inside that transition is the same boundary (a labeller marks one
     frame of a half-second wipe, the detector another)."""
-    used = set()
-    tp = fp = 0
+    windows = []
     for k, p in enumerate(pred):
         a, z = (spans[k] if spans and spans[k] else (p, p))
-        a, z = min(a, p) - tol, max(z, p) + tol
-        near = [i for i, g in enumerate(gt) if i not in used and a <= g <= z]
-        hit = min(near, key=lambda i: abs(p - gt[i])) if near else None  # the closest true cut, not the first in range
-        if hit is not None:
-            used.add(hit)
-            tp += 1
-        elif not any(a <= u <= z for u in ignore or []):
-            fp += 1
+        windows.append((min(a, p) - tol, max(z, p) + tol))
+    # Match as many predicted cuts to labelled ones as can be matched, not greedily in order:
+    # a prediction whose window covers two labelled cuts (a transition span makes this easy)
+    # took the closer one, and the next prediction, which only reached that one, counted as a
+    # false positive while the other labelled cut counted as missed -- F1 0.5 for two cuts
+    # that were both found. Augmenting paths over closest-first edges keep the closest
+    # assignment among the maximum ones.
+    edges = [sorted((i for i, g in enumerate(gt) if a <= g <= z), key=lambda i: abs(p - gt[i]))
+             for p, (a, z) in zip(pred, windows)]
+    matched_gt: dict[int, int] = {}  # gt index -> pred index
+
+    def augment(k: int, seen: set[int]) -> bool:
+        for i in edges[k]:
+            if i in seen:
+                continue
+            seen.add(i)
+            if i not in matched_gt or augment(matched_gt[i], seen):
+                matched_gt[i] = k
+                return True
+        return False
+
+    matched_pred = {k for k in range(len(pred)) if augment(k, set())}
+    tp = len(matched_gt)
+    fp = sum(1 for k, (a, z) in enumerate(windows)
+             if k not in matched_pred and not any(a <= u <= z for u in ignore or []))
     prec = tp / (tp + fp) if tp + fp else 1.0
     rec = tp / len(gt) if gt else 1.0
     f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0

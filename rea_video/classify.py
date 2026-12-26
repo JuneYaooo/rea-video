@@ -94,8 +94,11 @@ def no_repeats(f: dict) -> bool:
 
 
 def _norm(d: dict[str, float]) -> dict[str, float]:
-    s = sum(max(v, 0.0) for v in d.values()) or 1.0
-    return {k: max(v, 0.0) / s for k, v in d.items()}
+    # a non-finite weight (inf from a model's 1e999, NaN from a stored answer) is no vote:
+    # left in, inf/inf and NaN arithmetic turn every fused probability into NaN
+    vals = {k: max(v, 0.0) if math.isfinite(v) else 0.0 for k, v in d.items()}
+    s = sum(vals.values()) or 1.0
+    return {k: v / s for k, v in vals.items()}
 
 
 # Photographic-picture guards: platform transcodes make real footage look "rendered" (flat blocks, small palette).

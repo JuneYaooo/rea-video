@@ -154,7 +154,7 @@ def scaled_size(info: VideoInfo, width: int) -> tuple[int, int]:
     if info.rotation in (90, 270):
         w, h = h, w
     width = min(width, w) if w else width
-    width -= width % 2
+    width = max(2, width - width % 2)  # a 1px-wide source rounded down to scale=0:... and ffmpeg refused it
     height = int(round(h * width / w)) if w else width
     height -= height % 2
     return width, max(2, height)

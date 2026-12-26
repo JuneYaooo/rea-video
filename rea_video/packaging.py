@@ -1574,6 +1574,16 @@ def _ts(t: float, sep: str = ",") -> str:
     return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
 
 
+def _ass_ts(t: float) -> str:
+    """ASS Dialogue time, H:MM:SS.cc. Slicing _ts()[1:-1] truncated the hour at 10h
+    (10:00:00.000 -> 0:00:00.00) and floored the centiseconds (1.999 -> 1.99, not 2.00)."""
+    cs = int(round(max(0.0, t) * 100))
+    h, cs = divmod(cs, 360_000)
+    m, cs = divmod(cs, 6_000)
+    s, cs = divmod(cs, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
 def cue_rows(c: dict) -> list[str]:
     """The lines of a cue as OCR read them, so a "/" inside a line (24/7, 2026/11/23, km/h) stays part of it."""
     return c.get("lines") or c["text"].split("/")
@@ -1718,7 +1728,7 @@ def to_ass(cues: list[dict], width: int, height: int) -> str:
         # OCR text is literal: "{...}" would be read as override tags and "\\" as an escape
         text = "\n".join(rows).replace("\r\n", "\n").replace("\r", "\n").replace("\\", "＼").replace("{", "｛").replace("}", "｝")
         text = "\\N".join(text.replace("\n", "")) if vertical else text.replace("\n", "\\N")
-        events.append(f"Dialogue: {0 if c['kind'] == 'subtitle' else 1},{_ts(c['t0'], '.')[1:-1]},{_ts(c['t1'], '.')[1:-1]},{name},,0,0,0,,{{{tags}}}{text}")
+        events.append(f"Dialogue: {0 if c['kind'] == 'subtitle' else 1},{_ass_ts(c['t0'])},{_ass_ts(c['t1'])},{name},,0,0,0,,{{{tags}}}{text}")
     return "\n".join(head + list(styles.values()) + ["", "[Events]",
                      "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"] + events) + "\n"
 

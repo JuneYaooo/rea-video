@@ -25,6 +25,7 @@ import copy
 import hashlib
 import http.client
 import json
+import math
 import os
 import re
 import threading
@@ -630,9 +631,10 @@ def normalize_shot_result(raw: dict) -> dict:
     clean = {}
     for k in LABELS:
         try:
-            clean[k] = max(0.0, float(probs.get(k, 0.0)))
-        except (TypeError, ValueError):
-            clean[k] = 0.0
+            v = max(0.0, float(probs.get(k, 0.0)))
+        except (TypeError, ValueError, OverflowError):
+            v = 0.0
+        clean[k] = v if math.isfinite(v) else 0.0  # a model's 1e999 is inf, and inf/inf would cache NaN
     total = sum(clean.values()) or 1.0
     raw["label_probs"] = {k: v / total for k, v in clean.items()}
     # the answer is cached, so a wrong type here would break the report on every later run, not only this one

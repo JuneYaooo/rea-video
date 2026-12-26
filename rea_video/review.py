@@ -4,6 +4,7 @@ into the breakdown so the summary, reports and replication plan reflect what the
 """
 from __future__ import annotations
 
+import math
 import re
 import shlex
 import time
@@ -246,8 +247,10 @@ def _clean_split(sp) -> tuple[dict | None, str | None]:
         return None, "split_suggestion 的 cuts / labels 要是列表"
     try:
         cuts = [float(c) for c in cuts_in]
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None, "split_suggestion.cuts 里有不是数字的秒点"
+    if not all(math.isfinite(c) for c in cuts):  # JSON 1e999 reads back as inf, and inf sorts into the report
+        return None, "split_suggestion.cuts 里有不是有限数字的秒点"
     bad = [x for x in labels_in if x not in LABELS]
     if bad:
         return None, f"split_suggestion.labels 有未知类别 {bad}（可选：{', '.join(LABELS)}）"
@@ -265,8 +268,10 @@ def _clean(ans: dict) -> tuple[dict | None, str | None]:
     for k in LABELS:
         try:
             vals[k] = max(0.0, float(probs.get(k, 0) or 0))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None, f"{k} 的概率不是数字"
+        if not math.isfinite(vals[k]):  # 1e999 in the answers file is inf: inf/inf stored NaN into the breakdown
+            return None, f"{k} 的概率不是有限数字"
     total = sum(vals.values())
     if total <= 0:
         return None, "label_probs 全为 0（没作答），跳过"
