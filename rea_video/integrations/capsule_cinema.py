@@ -379,18 +379,24 @@ def _part_frame_times(unit: dict, part: int) -> tuple[tuple[str, float], tuple[s
 def ref_clips(b: dict, bdir: Path, unit: dict) -> dict[tuple[int, str], str]:
     """What one unit takes from the source, subtitles and laid-on text erased, written once into remake/refs/:
     reference clips ({(part, "@视频1"): path}), per-shot keyframes ({(1, "@图片3"): path}) and the first / last frame of
-    a frames unit, per call ({(part, "first"): path, (part, "last"): path}). Files are named by span, so a re-plan never reuses a stale one."""
+    a frames unit, per call ({(part, "first"): path, (part, "last"): path}). Automatic keyframes also include the source digest."""
     from ..drive import clean_clip, clean_frame, control_clip
     from ..generation import load_intent, part_frame_name, redrawn_frame, resolve_redrawn_frame, unit_frame_aliases, wants_last_frame
 
     d = bdir / "remake" / "refs"
     intent = (b.get("production_plan") or {}).get("intent") or b.get("intent") or load_intent(bdir)
+    source = b.get("source") or {}
+    digest = source.get("sha256") or source.get("sha256_head")
+    suffix = f"_{digest}" if re.fullmatch(r"[0-9a-f]{64}", str(digest)) else ""
     out = {}
     for r in unit.get("refs") or []:
         if r.get("keyframe"):
-            f = redrawn_frame(bdir, f"shot{int(r['keyframe']):03d}") or d / f"{unit['id']}_shot{int(r['keyframe']):03d}_{r['t']:.2f}.jpg"
-            if not f.is_file():
-                clean_frame(b, r["t"], f)
+            shot = f"shot{int(r['keyframe']):03d}"
+            f = redrawn_frame(bdir, shot)
+            if f is None:
+                f = d / f"{unit['id']}_{shot}_{r['t']:.2f}{suffix}.jpg"
+                if not suffix or not f.is_file():
+                    clean_frame(b, r["t"], f)
             out[(1, r["tag"])] = str(f.resolve())
         elif r["tag"].startswith("@视频") and r.get("ranges"):
             a, z = r["ranges"][0][0], r["ranges"][-1][1]

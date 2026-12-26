@@ -32,11 +32,14 @@ from .i18n import T, join, semi, set_lang
 from .vlm import make_client, max_tokens_ceiling, SHOT_PROMPT, SILENT_NOTE, SOUND_NOTE, TAKE_NOTE, WHOLE_FRAMES_NOTE, WHOLE_MAX_SHEETS, WHOLE_PROMPT, WHOLE_SOUND_KEYS, normalize_shot_result, normalize_whole, prompt_lang_note, shot_hints, take_results, vlm_note
 
 
-def _sha256_head(path: Path, limit: int = 64 << 20) -> str:
+def _source_hashes(path: Path, limit: int = 64 << 20) -> dict[str, str]:
     h = hashlib.sha256()
     with path.open("rb") as f:
         h.update(f.read(limit))
-    return h.hexdigest()
+        head = h.hexdigest()
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return {"sha256_head": head, "sha256": h.hexdigest()}
 
 
 TAKE_MAX_S, TAKE_MAX_PIECES = 12.0, 8  # one VLM look at most this long / this many jump-cut pieces
@@ -662,7 +665,7 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
     )
     breakdown = {
         "schema": SCHEMA, "tool": {"name": "rea-video", "version": __version__}, "lang": lang,
-        "source": {"path": str(video), "filename": video.name, "sha256_head": _sha256_head(video), "width": info.width,
+        "source": {"path": str(video), "filename": video.name, **_source_hashes(video), "width": info.width,
                    "height": info.height, "fps": round(info.fps, 3), "duration": round(info.duration, 3), "vcodec": info.vcodec,
                    "aspect_ratio": info.aspect_ratio, "has_audio": info.has_audio, "rotation": info.rotation},
         "provenance": {k: v for k, v in prov.items() if k != "tags"}, "summary": {},
