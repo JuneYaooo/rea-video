@@ -54,7 +54,7 @@ def ffprobe(path: str | Path) -> dict:
 
 def duration_s(path: str | Path) -> float:
     """A file's length in seconds: the container's, else its video stream's; 0.0 when neither can be read."""
-    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "format=duration:stream=duration",
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "V:0", "-show_entries", "format=duration:stream=duration",
            "-of", "json", str(path)]
     try:
         data = json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8").stdout or "{}")
@@ -120,6 +120,8 @@ def video_info(path: str | Path) -> VideoInfo:
     vstreams = [s for s in data.get("streams", []) if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")]
     if not vstreams:
         raise MediaError(f"no video stream in {path}")
+    # Match the explicit V:0 stream specifier in the decoder and frame probes: FFmpeg's
+    # automatic selection can prefer a different, higher-resolution or default video track.
     v = vstreams[0]
     fmt = data.get("format", {})
     duration = float(v.get("duration") or fmt.get("duration") or 0.0)
@@ -169,7 +171,7 @@ def frame_timing(path: str | Path, n: int, fps: float) -> tuple[np.ndarray | Non
     if n < 1 or fps <= 0:
         return None, None
     try:
-        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "V:0",
                               "-show_entries", "packet=pts_time,duration_time", "-of", "json", str(path)],
                              check=True, capture_output=True, text=True, encoding="utf-8", timeout=120).stdout
         packets = json.loads(out).get("packets", [])
@@ -242,7 +244,7 @@ def iter_frames(
     if duration is not None:
         cmd += ["-t", f"{max(duration, 0.01):.4f}"]
     pix = "gray" if gray else "bgr24"
-    cmd += ["-an", "-sn", "-vf", ",".join(vf), *([] if fps else passthrough_args()), "-f", "rawvideo", "-pix_fmt", pix, "-"]
+    cmd += ["-map", "0:V:0", "-an", "-sn", "-vf", ",".join(vf), *([] if fps else passthrough_args()), "-f", "rawvideo", "-pix_fmt", pix, "-"]
     frame_bytes = w * h * (1 if gray else 3)
     # stderr goes to a temp file: an unread PIPE fills up (~64 KB of decode errors on a damaged file) and
     # ffmpeg blocks, so stdout stalls forever
@@ -281,10 +283,10 @@ def extract_frame(path: str | Path, t: float, out_path: str | Path, width: int |
     out_path.parent.mkdir(parents=True, exist_ok=True)
     vf = ["-vf", f"scale={width}:-2"] if width else []
     out_path.unlink(missing_ok=True)
-    cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{max(t, 0):.4f}", "-i", str(path), "-frames:v", "1", *vf, "-q:v", "2", str(out_path)]
+    cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{max(t, 0):.4f}", "-i", str(path), "-map", "0:V:0", "-frames:v", "1", *vf, "-q:v", "2", str(out_path)]
     if subprocess.run(cmd, capture_output=True).returncode != 0 or not out_path.is_file():
         # t past the last frame's timestamp (low fps, last shot): take the file's last frame instead
-        cmd = ["ffmpeg", "-v", "error", "-y", "-sseof", "-3", "-i", str(path), "-update", "1", *vf, "-q:v", "2", str(out_path)]
+        cmd = ["ffmpeg", "-v", "error", "-y", "-sseof", "-3", "-i", str(path), "-map", "0:V:0", "-update", "1", *vf, "-q:v", "2", str(out_path)]
         _run_ffmpeg(cmd, f"frame at {t:.2f}s")
     return out_path
 
@@ -302,7 +304,7 @@ def extract_frames(path: str | Path, picks: list[tuple[int, str | Path]], width:
     try:
         sel = _any_frame(order)
         vf = f"select='{sel}'" + (f",scale={width}:-2" if width else "")
-        cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-vf", vf, *passthrough_args(), "-q:v", "2", str(tmp / "f_%06d.jpg")]
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-map", "0:V:0", "-vf", vf, *passthrough_args(), "-q:v", "2", str(tmp / "f_%06d.jpg")]
         _run_ffmpeg(cmd, f"{len(order)} frames")
         got = sorted(tmp.glob("f_*.jpg"))
         written = []
@@ -338,9 +340,10 @@ def cut_clip(path: str | Path, start: float, duration: float, out_path: str | Pa
              audio: bool = False, crf: int = 28) -> Path:
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    # An unlabeled video filter output selects V:0 while retaining FFmpeg's automatic audio selection.
     even_width = f"max(2,trunc(min({width},iw)/2)*2)"
     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{max(start, 0):.4f}", "-i", str(path), "-t", f"{duration:.4f}",
-           "-vf", f"scale='{even_width}':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p"]
+           "-filter_complex", f"[0:V:0]scale='{even_width}':-2", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p"]
     cmd += ["-c:a", "aac", "-b:a", "64k"] if audio else ["-an"]
     cmd += ["-movflags", "+faststart", str(out_path)]
     _run_ffmpeg(cmd, f"clip {start:.2f}s +{duration:.2f}s")
