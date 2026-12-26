@@ -291,7 +291,7 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
     # the survey (overview first, closer looks where needed): an agent's answers from `rea-video survey`, or the VLM's
     from .survey import key_frames, load_timeline, run as run_survey, source_at, vlm_asker
 
-    timeline = load_timeline(out, video, info)
+    timeline = load_timeline(out, video, info) if survey else None
     vlm_client = None  # one client for the survey and the shot pass: a model found down stays skipped
     if (timeline is None or "keyframes" not in timeline) and use_vlm and survey:
         vlm_client = make_client(vlm_cache(out))
