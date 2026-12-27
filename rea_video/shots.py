@@ -143,10 +143,8 @@ def build_track(path: str, info: VideoInfo) -> FrameTrack:
         prev_h, prev_g, prev_c = h, g, bgr.astype(np.float32)
     fps = info.fps if info.fps > 0 else 30.0
     times, last_frame_end = frame_timing(path, len(luma), fps)
-    # ffmpeg auto-selects the decoder stream; v:0 timing is unambiguous only
-    # with one video stream (including any attached pictures).
-    if sum(stream.get("codec_type") == "video" for stream in info.raw.get("streams", [])) != 1:
-        last_frame_end = None
+    # Both the decoder and timing probe select V:0, excluding attached pictures.
+    # Other video streams cannot invalidate this selected stream's measured tail.
     return FrameTrack(fps=fps, hist_dist=np.array(hist_d), pix_diff=np.array(pix_d), changed=np.array(chg), luma=np.array(luma),
                       thumbs=thumbs, hists=hists, times=times,
                       duration=float(info.duration or 0.0), last_frame_end=last_frame_end)
