@@ -285,9 +285,36 @@ def extract_frame(path: str | Path, t: float, out_path: str | Path, width: int |
     out_path.unlink(missing_ok=True)
     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{max(t, 0):.4f}", "-i", str(path), "-map", "0:V:0", "-frames:v", "1", *vf, "-q:v", "2", str(out_path)]
     if subprocess.run(cmd, capture_output=True).returncode != 0 or not out_path.is_file():
-        # t past the last frame's timestamp (low fps, last shot): take the file's last frame instead
-        cmd = ["ffmpeg", "-v", "error", "-y", "-sseof", "-3", "-i", str(path), "-map", "0:V:0", "-update", "1", *vf, "-q:v", "2", str(out_path)]
-        _run_ffmpeg(cmd, f"frame at {t:.2f}s")
+        # t past the last frame's timestamp (low fps, last shot): take the file's last frame instead.
+        def last_command(seek: list[str]) -> list[str]:
+            out_path.unlink(missing_ok=True)  # never return a file left by a failed attempt
+            return ["ffmpeg", "-v", "error", "-y", *seek, "-i", str(path), "-map", "0:V:0",
+                    "-update", "1", *vf, "-q:v", "2", str(out_path)]
+
+        def try_last(seek: list[str]) -> bool:
+            return subprocess.run(last_command(seek), capture_output=True).returncode == 0 and out_path.is_file()
+
+        if try_last(["-sseof", "-3"]):
+            return out_path
+        # -sseof is relative to the container end, which can be much later than the
+        # selected video track's end (e.g. a longer audio track or a sparse final frame).
+        # Try a seek near that video track's end before resorting to a complete decode.
+        seek = 0.0
+        try:
+            info = video_info(path)
+            stream = next(s for s in info.raw["streams"]
+                          if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic"))
+            video_end = (float(stream.get("start_time") or 0) + info.duration
+                         - float(info.raw.get("format", {}).get("start_time") or 0))
+            seek = video_end - max(3.0, 2.0 / info.fps)
+        except (MediaError, OSError, KeyError, StopIteration, TypeError, ValueError, ZeroDivisionError):
+            pass
+        if np.isfinite(seek) and seek > 0 and try_last(["-ss", f"{seek:.4f}"]):
+            return out_path
+        # The duration can be missing or misleading, so only an unseeked decode is certain.
+        _run_ffmpeg(last_command([]), f"frame at {t:.2f}s")
+        if not out_path.is_file():
+            raise MediaError(f"ffmpeg decoded no frame at {t:.2f}s")
     return out_path
 
 
