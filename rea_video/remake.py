@@ -500,14 +500,21 @@ def _next_step(sh: dict, plan: dict | None = None) -> str:
 
     lab = sh["base"]["label"]
     plan = plan or {}
+    units = plan.get("units") or []
+    for u in units:
+        for reuse in u.get("reused") or []:
+            if reuse["shot"] == sh["index"]:
+                return T('从 {unit} 的第 {src} 镜剪取所需片段，将片段的绝对路径填入 `remake/mine.json` 的 `results["{shot}"].video`',
+                         'Cut the desired clip from shot {src} of {unit} and set `results["{shot}"].video` in `remake/mine.json` to its absolute path.',
+                         unit=u["id"], src=reuse["from"], shot=sh["index"])
     need = _needs(sh)
     tail = T("（要准备：{a}）", " (bring: {a})", a="、".join(need)) if need else ""
-    unit = next((u for u in plan.get("units") or [] if sh["index"] in u.get("shots", [])), None)
     scene = next((s for s in plan.get("shoot") or [] if sh["index"] in s.get("shots", [])), None)
     if (sh.get("replication") or {}).get("executor") == "motion_drive":
         return T("动作驱动：rea-video drive 出驱动视频，按报告「动作驱动」的路线逐段生成，再 drive --join",
                  "motion drive: rea-video drive for the drive clips, generate each segment by a route under “Motion drive”, then drive --join")
     if lab in GENERATED:
+        unit = next((u for u in units if sh["index"] in u.get("shots", [])), None)
         if unit:
             return T("生成 {u}：用报告「生成单元」{u} 的提示词生成", "generate {u}: use the prompt of generation unit {u} in the report", u=unit["id"]) + tail
         return T("生成：用报告「生成单元」的提示词在网页上手动生成，或交给 Capsule Cinema 生成（计费，先 --dry-run）",
