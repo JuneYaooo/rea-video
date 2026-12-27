@@ -407,7 +407,8 @@ def _transcript(b: dict) -> str:
     """Who says what, when, as WebVTT. Empty when no speech was recognised."""
     out = ["WEBVTT", ""]
     for ln in (b.get("speech") or {}).get("lines") or []:
-        text = html.escape(_one_line(ln.get("text"), 500), quote=False) if isinstance(ln, dict) else ""
+        # Unlike a Markdown timeline summary, a transcript must preserve the full literal words.
+        text = html.escape(re.sub(r"\s+", " ", str(ln.get("text") or "")).strip(), quote=False) if isinstance(ln, dict) else ""
         if not text or ln.get("start") is None or ln.get("end") is None or float(ln["end"]) <= float(ln["start"]):
             continue
         who = re.sub(r"[<>&\n]", "", str(ln.get("speaker") or "")).strip()
