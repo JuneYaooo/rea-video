@@ -51,7 +51,7 @@ rea-video review out/ref             # 生成逐镜看图任务和答案模板
 rea-video apply-review out/ref --by zcode   # agent 填完答案后并入结论和报告
 
 # 4. 用户纠正和偏好会被记住（存在 ~/.rea-video，可用 REA_VIDEO_HOME 改位置）
-rea-video correct out/ref --shots 3 --label still_motion --note "这是定格动画"
+rea-video correct out/ref --shots 3 --label stop_motion --note "这是定格动画"
 rea-video prefs vlm on && rea-video prefs --note "报告尽量短"
 rea-video memory
 

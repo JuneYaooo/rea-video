@@ -53,7 +53,7 @@ rea-video review out/ref             # writes per-shot visual review tasks and a
 rea-video apply-review out/ref --by zcode   # after the agent fills in the answers, merges them into the verdict and report
 
 # 4. Corrections and preferences are remembered (in ~/.rea-video; change the location with REA_VIDEO_HOME)
-rea-video correct out/ref --shots 3 --label still_motion --note "This is stop-motion"
+rea-video correct out/ref --shots 3 --label stop_motion --note "This is stop-motion"
 rea-video prefs vlm on && rea-video prefs --note "Keep reports short"
 rea-video memory
 
