@@ -1,6 +1,8 @@
 # capsule-cinema 对接
 
-`remake`、`remake-run`、`assemble` 会调用 `<capsule-root>/scripts/remake_reference.py`，`capsule-draft` 会用 **capsule-cinema 自己的 Python 环境**运行 `rea_video/integrations/to_capsule.py`（读取它的 `.env`）。解释器按 `--python` > `$CAPSULE_CINEMA_PYTHON` > `<capsule-root>/.venv/bin/python` 的顺序找。rea-video 本身只依赖 numpy/opencv/pillow/pyyaml。
+**默认拼接无需 Capsule Cinema。** `assemble --retime smooth` 在本地拼接并生成左右对比片 `compare.mp4`。原片有音轨时成片为 `remake.mp4`，无音轨且未叠字时为 `remake_silent.mp4`。只有当 `<capsule-root>/scripts/remake_reference.py` 和成片都存在时，才会额外调用该脚本的 `compare`。
+
+`assemble --retime warp`、`remake` 和 `remake-run` 都需要 Capsule Cinema 的 `scripts/remake_reference.py`。`capsule-draft` 用 Capsule Cinema 的 Python 环境运行本仓库的 `rea_video/integrations/to_capsule.py`，读取下游的 `.env`。调用下游时按以下顺序选择解释器：`--python`（仅 `remake-run` 和 `capsule-draft`）> `$CAPSULE_CINEMA_PYTHON` > `<capsule-root>/.venv/bin/python` > 当前解释器。
 
 ```bash
 CC=~/code/github/capsule-cinema          # capsule-cinema 仓库

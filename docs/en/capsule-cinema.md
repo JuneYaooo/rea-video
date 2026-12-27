@@ -1,6 +1,8 @@
 # Using capsule-cinema
 
-`remake-run`, `assemble` and `remake` run capsule-cinema's `scripts/remake_reference.py`, and `capsule-draft` runs this package's `rea_video/integrations/to_capsule.py`. Both run in **capsule-cinema's own Python environment**, so they can import its code and read its `.env`. The interpreter is chosen in this order: `--python` (on `remake-run` and `capsule-draft`) > `$CAPSULE_CINEMA_PYTHON` > `<capsule-root>/.venv/bin/python` > the current interpreter. rea-video's own required dependencies are numpy, OpenCV, Pillow, PyYAML, videomd and onnxruntime.
+**Default assembly works without Capsule Cinema.** `assemble --retime smooth` assembles the video locally and writes a side-by-side `compare.mp4`. The remake is `remake.mp4` when the source has an audio track, or `remake_silent.mp4` when the source has no audio track and no text overlays are added. If both `<capsule-root>/scripts/remake_reference.py` and the remake exist, it also runs the script’s `compare` command.
+
+`assemble --retime warp`, `remake` and `remake-run` require Capsule Cinema’s `scripts/remake_reference.py`. `capsule-draft` runs this package’s `rea_video/integrations/to_capsule.py` in Capsule Cinema’s Python environment to read its `.env`. Downstream calls choose the interpreter in this order: `--python` (on `remake-run` and `capsule-draft`) > `$CAPSULE_CINEMA_PYTHON` > `<capsule-root>/.venv/bin/python` > the current interpreter.
 
 ```bash
 CC=~/code/github/capsule-cinema          # capsule-cinema repo

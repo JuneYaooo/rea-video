@@ -57,6 +57,14 @@ rea-video memory
 
 # 只剥离声音：stems/original.wav（原声）、vocals.wav（人声干声）、music.wav（配乐）、effects.wav（音效）
 rea-video stems ref.mp4 -o out/ref
+
+# 只转写英文语音，先在仓库根目录安装可选依赖
+pip install -e ".[asr]"
+rea-video asr ref.mp4 --lang en
+
+# 拆解结果含 code_render 镜头时，先导出工程，编辑 out/ref/code/spec.json 后再渲染
+rea-video code-remake out/ref --no-render
+rea-video code-remake out/ref
 ```
 
 分轨用两个模型，都在本机 CPU 上跑，第一次用时自动下载到 `$REA_VIDEO_MODELS`（默认 `~/.cache/rea-video/models`）：
@@ -83,12 +91,12 @@ CC=~/code/github/capsule-cinema   # capsule-cinema 仓库；也可以设 CAPSULE
 rea-video plan out/ref --model seedance-2.5                                      # 按 remake/intent.yaml 和模型出复刻方案（报告第二部分）并检查
 rea-video remake-plan out/ref/breakdown.json --capsule-root $CC                  # 方案里的生成单元 → 生成任务和交接文件（检查有错误时不出）
 rea-video remake-run out/ref/remake/jobs.json                                    # 转交 capsule-cinema 生成（会计费，可先 --dry-run）
-rea-video assemble out/ref/breakdown.json out/ref/remake/results.json            # 转交 capsule-cinema 拼回并验收；加 --overlays 把字幕和花字叠回换掉的镜头
+rea-video assemble out/ref/breakdown.json out/ref/remake/results.json            # 默认在本地拼接，无需 Capsule Cinema；加 --overlays 把字幕和花字叠回换掉的镜头
 rea-video capsule-draft out/ref/breakdown.json --capsule-root $CC --capsule-name my_remake
 ```
 
 - 静态图推拉和静帧：不调模型，本地用测得的缩放和平移参数精确重建。
-- 代码渲染和录屏：报告给出文字轨和版式，用 Remotion 重建。
+- 代码渲染镜头可用 `code-remake` 在本地重建。用 Remotion 重建代码渲染或录屏时，可参考报告里的文字轨和版式。
 - 字幕、花字、贴纸：不进生成提示词。从原片取的参考（参考视频、关键帧、首尾帧）都擦掉了字；生成完用 `assemble --overlays` 叠回。
 - `capsule-draft`：通过 capsule-cinema 自带的 `tool_factory` 注入拆解结果，生成可复用的配方草稿，不需要改 capsule-cinema 的代码。
 
@@ -106,6 +114,7 @@ rea-video capsule-draft out/ref/breakdown.json --capsule-root $CC --capsule-name
 | `correct OUT_DIR --shots N --label L [--real yes/no] [--note]` | 用户指出判错：改正结论和报告，并记入记忆（以后同一文件自动套用，同类镜头复核时提示） |
 | `prefs [KEY VALUE] [--note TEXT]` | 用户偏好：默认引擎、是否默认开 VLM、VLM 配置文件、复核者名字、报告语言（`lang zh\|en`）、给 agent 的自由文字说明 |
 | `memory [--export-labels YAML]` | 看记住了什么（偏好、常见纠正类型）；把纠正导出成评测样本 |
+| `asr AUDIO [--lang auto\|bn\|es\|zh\|en\|ja\|ko\|yue]` | 需要可选的 `rea-video[asr]`。单独转写音频或视频，以 JSON 输出带时间戳的台词。`asr --lang` 指语音语言（默认 `auto`）。拆解时用 `decompose --asr-lang` 指定语音语言，`decompose --lang` 选择报告语言 |
 | `probe VIDEO` | 只看元数据线索（拍摄设备、AIGC 隐式标识、C2PA、编辑器签名） |
 | `summary breakdown.json` | 紧凑打印结论，标出需要复核的低置信镜头 |
 | `videomd OUT_DIR` | 从 breakdown.json 重新生成拆片包（`VIDEO.md` + `video/`，给模型和下游程序读，格式见 [videomd.md](videomd.md)）；decompose 和 apply-review 会自动生成 |
@@ -114,15 +123,20 @@ rea-video capsule-draft out/ref/breakdown.json --capsule-root $CC --capsule-name
 | `tiles VIDEO --start --end --every [--grid]` | 按时间抽帧拼图，近距离复核；`--grid` 每格画 0.1 一条的网格（整幅画面坐标），给特殊时刻的红圈定位用 |
 | `face-clip OUT --shot N` | 把一个镜头里的人脸裁出来、放慢 2 倍，给能看视频的 agent 看表情 |
 | `frames OUT_DIR [--every 0.25] [--points 4000] [--all]` | 代码渲染镜头按场景切分（画上去的东西整体换了位置或形状就算新场景），写出 `frames/`：每场景首 / 中 / 尾原尺寸帧、`scene_XX_layer.png`（画上去那一层的抠图，背景和文字已去掉）、`points/scene_XX.json`（这一层的采样点）、`scenes.json`（底色、背景光、前景颜色、块数、范围、重心随时间的轨迹）；深底浅底都适用；decompose 遇到代码渲染镜头会自动跑 |
+| `code-remake OUT_DIR [--reset] [--no-render] [--no-compare]` | 从拆解目录中的 `code_render` 镜头重建可编辑的 Python 工程，默认渲染 `code/remake.mp4` 并打分。`--no-render` 只导出工程（`code/spec.json` 和 `code/render.py`），`--no-compare` 跳过渲染后的打分。已有的 `spec.json` 默认保留，`--reset` 重新生成 |
 | `compare REF REMAKE [--scenes frames/scenes.json] [-o DIR]` | 逐帧比较复刻和原片画上去的那一层：落在哪、形状重合度、多少；两边各按自己的底色取前景，换了底色也能直接比；并给出要改什么（整体早晚几秒、偏左偏右、铺开范围、多少、前景颜色和底色差多少），整段、每个场景、最差的几帧各一份；`-o` 写出 `compare.json` 和最差时刻的左右对比图 `compare_worst.jpg` |
 | `drive OUT_DIR [--shots 3-7] [--depth] [--no-clean] [--prefer 10] [--max 15]` | 舞蹈 / 动作镜头的驱动视频：擦掉后期字幕和贴纸，在动作停顿、靠近拍点处切段，写出 `drive/seg_XX.mp4`（无声）、`seg_XX_first.jpg`（角色图按它对齐景别和朝向）、`seg_XX_music.wav`、`segments.jpg` 和带各路线提示词的 `README.md`；默认用复刻方案里的「动作驱动」单元（看图复核时 `performance.move` 标出的镜头）；`--depth` 同时出深度视频（需要 transformers + torch） |
 | `drive OUT_DIR --join [RESULTS]` | 把生成好的段（默认 `drive/results.json`：`{"seg_01": 路径}`）按段长对齐、拼起来、按镜头切开，写进 `remake/mine.json`，再跑 `remake` 出对比片 |
 | `eval labels.yaml` | 在带标注的样本上评测准确率和切点 F1 |
 | `capsule breakdown.json` | 导出 capsule-cinema 的视频分析 JSON |
 | `models [ID]` | 列出能力地图里的生成模型；带 id 时打印这个模型的提示词写法和关键帧要求（`models keyframes` 是关键帧通用做法）；`~/.rea-video/capabilities/models/*.yaml` 里补充的模型也会列出 |
-| `plan OUT_DIR [--model ID] [--generate ai\|all] [--strategy auto\|edit\|remix\|keyframes\|frames\|text] [--rewrite-prompts]` | 按复刻意图 `remake/intent.yaml`（模型、整条重做还是只做 AI 镜头、换什么）出报告第二部分：生成单元、每次喂什么、提示词草稿和方案检查；`remake/prompts.json` 里按模型写好的最终提示词会做格式检查；`--strategy` 指定喂给模型的方式（默认按模型能力自动选）；`--rewrite-prompts` 用配置好的大模型按所选模型的写法重写提示词；拆解结果不变 |
+| `plan OUT_DIR [--model ID] [--mode match\|ai\|shoot] [--generate ai\|all] [--strategy auto\|edit\|remix\|keyframes\|frames\|text] [--video-ref auto\|none\|source\|depth\|edge] [--image-ref auto\|none\|source\|depth\|edge] [--max-images N] [--max-ref-video-s S] [--rewrite-prompts]` | 按复刻意图 `remake/intent.yaml`（模型、整条重做还是只做 AI 镜头、换什么）出报告第二部分：生成单元、每次喂什么、提示词草稿和方案检查；`remake/prompts.json` 里按模型写好的最终提示词会做格式检查；`--strategy` 指定喂给模型的方式（默认按模型能力自动选）；`--rewrite-prompts` 用配置好的大模型按所选模型的写法重写提示词；拆解结果不变 |
+| `plan --mode` | `match`（默认）沿用原片各镜头的制作方式，`ai` 整条用 AI 生成，`shoot` 整条按实拍规划。同时指定时，`--mode` 优先于 `--generate` |
+| `plan --video-ref` / `--image-ref` | 分别选择原视频参考和前置生图参考。两者默认 `auto`，也可不传参考（`none`）、用原视频或原片首帧（`source`）、深度图（`depth`）或边缘图（`edge`） |
+| `plan --max-images` / `--max-ref-video-s` | 分别覆盖每次调用的参考图张数上限和参考视频总秒数上限。传 `0` 恢复对应的模型默认值 |
 | `remake-plan` | 把方案里的生成单元写成任务和交接文件 |
-| `remake` / `assemble` | 转交 capsule-cinema 拼回成片并验收 |
+| `assemble BREAKDOWN RESULTS [-o DIR] [--capsule-root DIR] [--overlays] [--retime smooth\|warp]` | 默认 `smooth` 在本地按固定倍率变速并混合补帧，输出成片和 `compare.mp4`，无需 Capsule Cinema。若下游脚本和成片都存在，另调用 Capsule Cinema 的 `compare`。`warp` 由 Capsule Cinema 按动作峰值对齐拼接 |
+| `remake OUT_DIR` | 生成复刻任务，拼接需要 Capsule Cinema |
 | `remake-run JOBS [--dry-run] [--only G2\|2,5\|shot_002] [--force] [--capsule-root]` | 转交 capsule-cinema 执行复刻任务（会计费）；已有视频、参数没变的任务会跳过，`--force` 重新生成；有任务没生成出视频时退出码非 0 |
 | `capsule-draft breakdown.json` | 生成 capsule-cinema 胶囊草稿 |
 
@@ -137,7 +151,7 @@ Ingest ─► Decompose ─► Video IR ─► Plan ─► Reconstruct ─► Ve
 |---|---|
 | Ingest、Decompose、Video IR（`breakdown.json`） | 已可用，即本仓库主体 |
 | Plan | 已可用：每镜给出复刻路线；AI 类镜头生成 capsule-cinema 任务 |
-| Reconstruct | 部分可用：AI 镜头交给 capsule-cinema，静态图推拉本地重建；代码层只给出文字轨和版式，还不生成 Remotion 工程 |
+| Reconstruct | 部分可用：AI 镜头交给 capsule-cinema，静态图推拉本地重建；`code-remake` 生成可编辑的 Python 工程，不生成 Remotion 工程 |
 | Verify | 部分可用：`assemble` 拼回成片并输出对比视频；自动打分还没做 |
 | Remix | 未开始 |
 

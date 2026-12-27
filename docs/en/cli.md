@@ -59,6 +59,14 @@ rea-video memory
 
 # Audio only: stems/original.wav (original), vocals.wav (dry vocals), music.wav (music), effects.wav (sound effects)
 rea-video stems ref.mp4 -o out/ref
+
+# Transcribe English speech without a breakdown. Install the optional dependency from the repo root.
+pip install -e ".[asr]"
+rea-video asr ref.mp4 --lang en
+
+# For code_render shots, export the project first. Edit out/ref/code/spec.json before rendering.
+rea-video code-remake out/ref --no-render
+rea-video code-remake out/ref
 ```
 
 Audio separation uses the models below. They run on the local CPU and download on first use to `$REA_VIDEO_MODELS` (default `~/.cache/rea-video/models`):
@@ -85,12 +93,12 @@ CC=~/code/github/capsule-cinema   # capsule-cinema repo; or set CAPSULE_CINEMA_R
 rea-video plan out/ref --model seedance-2.5                                      # builds and checks the remake plan (part two of the report) from remake/intent.yaml and the model
 rea-video remake-plan out/ref/breakdown.json --capsule-root $CC                  # turns the plan's generation units into jobs and handoff files (not written if the checks report errors)
 rea-video remake-run out/ref/remake/jobs.json                                    # hands off to capsule-cinema to generate (billed; try --dry-run first)
-rea-video assemble out/ref/breakdown.json out/ref/remake/results.json            # hands off to capsule-cinema to assemble and check; add --overlays to put subtitles and styled text back on replaced shots
+rea-video assemble out/ref/breakdown.json out/ref/remake/results.json            # assembles locally by default without Capsule Cinema; add --overlays to put subtitles and styled text back on replaced shots
 rea-video capsule-draft out/ref/breakdown.json --capsule-root $CC --capsule-name my_remake
 ```
 
 - Stills with pan and zoom, and held frames: no model call. They are rebuilt locally from the measured zoom and pan.
-- Code renders and screen recordings: the report gives the text tracks and layout for a Remotion rebuild.
+- Use `code-remake` to rebuild code-rendered shots locally. For a Remotion rebuild of code renders or screen recordings, use the text tracks and layout in the report.
 - Subtitles, styled text and stickers: kept out of generation prompts. References taken from the source (reference video, key frames, first and last frames) have the text erased. Put it back after generation with `assemble --overlays`.
 - `capsule-draft`: injects the breakdown through capsule-cinema's own `tool_factory` and produces a reusable recipe draft, without changing capsule-cinema's code.
 
@@ -108,6 +116,7 @@ See [capsule-cinema.md](capsule-cinema.md).
 | `correct OUT_DIR --shots N --label L [--real yes/no] [--note]` | Records a user correction: updates the verdict and report and saves it to memory (applied automatically to the same file later, and shown as a hint when reviewing similar shots) |
 | `prefs [KEY VALUE] [--note TEXT]` | User preferences: default engine, whether VLM is on by default, VLM config file, reviewer name, report language (`lang zh\|en`), free-text notes for the agent |
 | `memory [--export-labels YAML]` | Shows what is remembered (preferences, common corrections); exports corrections as evaluation samples |
+| `asr AUDIO [--lang auto\|bn\|es\|zh\|en\|ja\|ko\|yue]` | Requires the optional `rea-video[asr]`. Transcribes audio or video directly and prints timed lines as JSON. `asr --lang` selects the spoken language (default `auto`). For `decompose`, use `--asr-lang` for speech and `--lang` for the report |
 | `probe VIDEO` | Reads metadata clues only (capture device, implicit AIGC labels, C2PA, editor signatures) |
 | `summary breakdown.json` | Prints a compact verdict and marks low-confidence shots to review |
 | `videomd OUT_DIR` | Regenerates the video package (`VIDEO.md` + `video/`, for models and downstream programs; format in [videomd.md](videomd.md)) from breakdown.json. decompose and apply-review do this automatically |
@@ -116,15 +125,20 @@ See [capsule-cinema.md](capsule-cinema.md).
 | `tiles VIDEO --start --end --every [--grid]` | Builds a frame grid over a time range for close review. `--grid` draws a line every 0.1 in whole-frame coordinates, for placing the red circle on special moments |
 | `face-clip OUT --shot N` | Cuts the face out of one shot and slows it down 2x, for an agent that can watch video to read the expression |
 | `frames OUT_DIR [--every 0.25] [--points 4000] [--all]` | Splits code-rendered shots into scenes (a new scene starts when the drawn elements change position or shape as a whole) and writes `frames/`: full-size first, middle and last frames per scene, `scene_XX_layer.png` (a cutout of the drawn layer with background and text removed), `points/scene_XX.json` (sample points of that layer) and `scenes.json` (base color, background glow, foreground colors, blob count, extent, centroid path over time). Works on dark and light backgrounds. decompose runs it automatically on code-rendered shots |
+| `code-remake OUT_DIR [--reset] [--no-render] [--no-compare]` | Rebuilds `code_render` shots from a breakdown as an editable Python project. By default it renders and scores `code/remake.mp4`. `--no-render` exports the project only (`code/spec.json` and `code/render.py`). `--no-compare` skips scoring after rendering. Existing `spec.json` edits are kept unless you pass `--reset` |
 | `compare REF REMAKE [--scenes frames/scenes.json] [-o DIR]` | Compares the drawn layer of a remake and its source frame by frame: position, shape overlap and amount. Each side extracts foreground against its own base color, so a changed background can still be compared. Reports what to change (shift earlier or later, left or right, spread, amount, foreground and base color differences) for the whole clip, each scene and the worst frames. `-o` writes `compare.json` and a side-by-side of the worst moments, `compare_worst.jpg` |
 | `drive OUT_DIR [--shots 3-7] [--depth] [--no-clean] [--prefer 10] [--max 15]` | Builds driving videos for dance and action shots: erases post-production subtitles and stickers, cuts at pauses near beats, and writes `drive/seg_XX.mp4` (silent), `seg_XX_first.jpg` (align the character image's framing and direction to it), `seg_XX_music.wav`, `segments.jpg` and a `README.md` with prompts for each route. By default it uses the plan's motion-driven units (shots marked with `performance.move` during review). `--depth` also writes depth videos (needs transformers + torch) |
 | `drive OUT_DIR --join [RESULTS]` | Fits generated segments (default `drive/results.json`: `{"seg_01": path}`) to their lengths, joins them, cuts them by shot and writes `remake/mine.json`. Then run `remake` for the comparison video |
 | `eval labels.yaml` | Measures accuracy and cut F1 on labeled samples |
 | `capsule breakdown.json` | Exports capsule-cinema's video analysis JSON |
 | `models [ID]` | Lists generation models in the capability map. With an id, prints that model's prompt format and key-frame requirements (`models keyframes` prints the general key-frame guide). Models added in `~/.rea-video/capabilities/models/*.yaml` are listed too |
-| `plan OUT_DIR [--model ID] [--generate ai\|all] [--strategy auto\|edit\|remix\|keyframes\|frames\|text] [--rewrite-prompts]` | Builds part two of the report from the remake intent `remake/intent.yaml` (model, whole video or AI shots only, what to swap): generation units, inputs per call, draft prompts and plan checks. Final per-model prompts in `remake/prompts.json` are format-checked. `--strategy` picks what the model is given (default: whatever the model handles best); `--rewrite-prompts` rewrites the prompts in the chosen model's style with your configured VLM. The breakdown itself doesn't change |
+| `plan OUT_DIR [--model ID] [--mode match\|ai\|shoot] [--generate ai\|all] [--strategy auto\|edit\|remix\|keyframes\|frames\|text] [--video-ref auto\|none\|source\|depth\|edge] [--image-ref auto\|none\|source\|depth\|edge] [--max-images N] [--max-ref-video-s S] [--rewrite-prompts]` | Builds part two of the report from the remake intent `remake/intent.yaml` (model, whole video or AI shots only, what to swap): generation units, inputs per call, draft prompts and plan checks. Final per-model prompts in `remake/prompts.json` are format-checked. `--strategy` picks what the model is given (default: whatever the model handles best); `--rewrite-prompts` rewrites the prompts in the chosen model's style with your configured VLM. The breakdown itself doesn't change |
+| `plan --mode` | `match` (default) follows the original production method per shot. `ai` generates the whole video with AI. `shoot` plans a live shoot for the whole video. `--mode` takes precedence over `--generate` |
+| `plan --video-ref` / `--image-ref` | Choose the video reference and the reference for preliminary image generation, respectively. Both default to `auto`. Use `none` for no reference, `source` for the original video or first frame, `depth` for depth maps or `edge` for outlines |
+| `plan --max-images` / `--max-ref-video-s` | Override the maximum image count and total reference video duration in seconds per call, respectively. Pass `0` to restore the corresponding model default |
 | `remake-plan` | Writes the plan's generation units as jobs and handoff files |
-| `remake` / `assemble` | Hand off to capsule-cinema to assemble the remake and check it |
+| `assemble BREAKDOWN RESULTS [-o DIR] [--capsule-root DIR] [--overlays] [--retime smooth\|warp]` | The default `smooth` adjusts speed uniformly and blends frames locally, producing the remake and `compare.mp4` without requiring Capsule Cinema. If both the downstream script and the remake exist, it also runs Capsule Cinema’s `compare`. `warp` requires Capsule Cinema to align motion peaks and assemble the video |
+| `remake OUT_DIR` | Prepares remake jobs and requires Capsule Cinema for assembly |
 | `remake-run JOBS [--dry-run] [--only G2\|2,5\|shot_002] [--force] [--capsule-root]` | Hands remake jobs to capsule-cinema (billed). Jobs that already have a video for the same request are skipped; `--force` makes them again. Exits non-zero if any job produced no video |
 | `capsule-draft breakdown.json` | Generates a capsule-cinema capsule draft |
 
@@ -138,7 +152,7 @@ Ingest ─► Decompose ─► Video IR ─► Plan ─► Reconstruct ─► Ve
 |---|---|
 | Ingest, Decompose, Video IR (`breakdown.json`) | Available; the main body of this repo |
 | Plan | Available: a remake route per shot, and capsule-cinema jobs for AI shots |
-| Reconstruct | Partial: AI shots go to capsule-cinema and still pan-and-zoom shots are rebuilt locally. For code layers the tool gives text tracks and layout, and does not generate a Remotion project |
+| Reconstruct | Partial: AI shots go to capsule-cinema and still pan-and-zoom shots are rebuilt locally. `code-remake` exports an editable Python project. It does not generate a Remotion project |
 | Verify | Partial: `assemble` puts the remake together and outputs a comparison video. There is no automatic scorecard across all shots |
 | Remix | Not available |
 
