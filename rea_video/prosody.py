@@ -13,6 +13,7 @@ import re
 import numpy as np
 
 from .i18n import LangDict, T
+from .util import KANA_LETTERS
 
 FRAME_S, HOP_S = 0.04, 0.02
 SLOW, FAST = {"zh": 3.5, "en": 2.0, "bn": 1.3}, {"zh": 6.5, "en": 3.3, "bn": 2.1}  # characters / words per second (a Bengali word takes longer to say)
@@ -22,7 +23,7 @@ LOUD_DB, HIGH_ST, PAUSE_S = 4.0, 2.0, 0.6  # against the median line (same speak
 EMOTION = LangDict({"happy": "开心", "sad": "难过", "angry": "生气", "fearful": "害怕", "surprised": "惊讶", "disgusted": "厌恶"},
                    en={"happy": "happy", "sad": "sad", "angry": "angry", "fearful": "fearful", "surprised": "surprised",
                        "disgusted": "disgusted"})
-_CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯]")
+_CJK = re.compile(rf"[{KANA_LETTERS}㐀-鿿가-힯]")
 
 
 def emotion_tag(raw) -> str:

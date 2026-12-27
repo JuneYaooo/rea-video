@@ -13,6 +13,8 @@ from typing import Any, Iterable
 LOG = logging.getLogger("rea_video")
 OCR_LANGS = ("zh", "en", "ja", "ko")  # subtitle/huazi OCR languages; zh is the bundled recognizer, others are in overlay._REC_MODELS
 ASR_LANGS = ("auto", "bn", "es")  # speech recognition: auto is SenseVoice (zh/en/ja/ko/yue, detected per line); bn is speech.BN_MODEL_DIR, es is speech.ES_MODEL_DIR
+# Kana letters (including iteration and prolonged-sound marks), not punctuation or combining marks.
+KANA_LETTERS = r"\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff"
 
 
 def setup_logging(verbose: bool = False) -> None:

@@ -27,7 +27,7 @@ import numpy as np
 from .media import extract_audio
 from .prosody import emotion_tag, event_tag
 from .stems import models_dir
-from .util import ASR_LANGS, LOG, fetch, sha256_file
+from .util import ASR_LANGS, KANA_LETTERS, LOG, fetch, sha256_file
 
 SR = 16000
 BASE_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models"
@@ -284,7 +284,7 @@ def transcribe(audio: str | Path, language: str | None = None, threads: int = 2,
             "lines": lines}
 
 
-CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+CJK = re.compile(rf"[{KANA_LETTERS}\u3400-\u9fff\uac00-\ud7af]")
 SCRIPT_OF = {"zh": "han", "yue": "han", "ja": "kana", "ko": "hangul", "en": "latin", "es": "latin", "bn": "bengali"}
 
 
@@ -294,7 +294,7 @@ def _size(text: str) -> int:
 
 
 def _script(text: str) -> str:
-    if re.search(r"[\u3040-\u30ff]", text):
+    if re.search(rf"[{KANA_LETTERS}]", text):
         return "kana"
     if re.search(r"[\uac00-\ud7af]", text):
         return "hangul"
