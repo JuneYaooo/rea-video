@@ -17,6 +17,7 @@ from . import acting, aspects, entities, narrative, performance, playbook
 from .camera_track import brief as camera_brief
 from .classify import LABEL_ZH, mix_text
 from .i18n import LangDict, T, join, lang, semi, shot_ids
+from .media import display_aspect_dimensions
 from .packaging import cue_rows, layer_name, anchor_text
 from .production import report_md as production_md
 from .plan import shot_prompts
@@ -243,9 +244,9 @@ def _story(b: dict) -> dict:
 
 
 def _display_size(src: dict) -> tuple[int, int]:
-    """(width, height) as shown: a portrait clip stored landscape with rotation metadata is portrait."""
-    w, h = int(src["width"]), int(src["height"])
-    return (h, w) if int(src.get("rotation") or 0) % 180 == 90 else (w, h)
+    """Display proportions, including non-square pixels and rotation when recorded."""
+    return display_aspect_dimensions(int(src["width"]), int(src["height"]), int(src.get("rotation") or 0) % 360,
+                                     src.get("sample_aspect_ratio") or "1:1")
 
 
 def _head_md(b: dict) -> list[str]:

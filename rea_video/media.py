@@ -3,6 +3,7 @@ codec ffmpeg understands (h264/hevc/vp9/prores...) works the same on macOS and L
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 import tempfile
@@ -85,6 +86,18 @@ def _ratio(value: str | None) -> float:
         return 0.0
 
 
+def display_aspect_dimensions(width: int, height: int, rotation: int, sar: str = "1:1") -> tuple[int, int]:
+    """Integer dimensions proportional to the display aspect; FFprobe's SAR is before rotation."""
+    try:
+        num, den = map(int, sar.split(":"))
+        if num > 0 and den > 0:
+            common = math.gcd(num, den)
+            width, height = width * (num // common), height * (den // common)
+    except (AttributeError, TypeError, ValueError):
+        pass  # missing or unspecified sample aspect: use square pixels
+    return (height, width) if rotation in (90, 270) else (width, height)
+
+
 @dataclass
 class VideoInfo:
     path: str
@@ -97,6 +110,7 @@ class VideoInfo:
     has_audio: bool
     rotation: int
     raw: dict
+    sample_aspect_ratio: str = "1:1"
 
     @property
     def display_size(self) -> tuple[int, int]:
@@ -105,13 +119,16 @@ class VideoInfo:
 
     @property
     def aspect_ratio(self) -> str:
-        w, h = (self.height, self.width) if self.rotation in (90, 270) else (self.width, self.height)
+        w, h = display_aspect_dimensions(self.width, self.height, self.rotation, self.sample_aspect_ratio)
         if not w or not h:
             return "unknown"
         r = w / h
         for name, val in (("9:16", 9 / 16), ("3:4", 3 / 4), ("6:7", 6 / 7), ("1:1", 1.0), ("4:3", 4 / 3), ("16:9", 16 / 9), ("21:9", 21 / 9)):
             if abs(r - val) / val < 0.04:
                 return name
+        if (w, h) != self.display_size:
+            common = math.gcd(w, h)  # a nonstandard anamorphic ratio, e.g. 17:12
+            w, h = w // common, h // common
         return f"{w}:{h}"
 
 
@@ -146,7 +163,7 @@ def video_info(path: str | Path) -> VideoInfo:
     return VideoInfo(
         path=str(path), width=int(v.get("width") or 0), height=int(v.get("height") or 0), fps=fps,
         duration=duration, nb_frames=nb, vcodec=str(v.get("codec_name") or ""), has_audio=has_audio,
-        rotation=rotation, raw=data,
+        rotation=rotation, raw=data, sample_aspect_ratio=v.get("sample_aspect_ratio") or "1:1",
     )
 
 
