@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections import Counter
 from pathlib import Path
 
 from .classify import LABEL_ZH, LABELS, top
@@ -291,10 +292,27 @@ def export_labels(path: Path) -> int:
         v["shots"][c["shot"]] = {**v["shots"].get(c["shot"], {}), **{k: c[k] for k in ("start", "end")},
                                  **({"label": c["label"]} if c.get("label") else {}),
                                  **({"real": c["real_material"]} if c.get("real_material") is not None else {})}
+
+    max_len = 60
+    ids = {key: f"user_{Path(v['video']).stem}"[:max_len] for key, v in by_video.items()}
+    counts = Counter(ids.values())
+    used = set(counts)
+    # Reserve original IDs and resolve suffix collisions independently of correction order.
+    for key, base in sorted(ids.items()):
+        if counts[base] == 1:
+            continue
+        suffix = f"_{key[:12]}"
+        n = 1
+        while (candidate := base[:max_len - len(suffix)] + suffix) in used:
+            n += 1
+            suffix = f"_{key[:12]}_{n}"
+        ids[key] = candidate
+        used.add(candidate)
+
     videos = []
     for key, v in by_video.items():
         shots = sorted(v["shots"].values(), key=lambda s: s["start"])
-        entry = {"id": f"user_{Path(v['video']).stem}"[:60], "path": f"<填入 {v['video']} 的路径>", "source": "user_corrections",
+        entry = {"id": ids[key], "path": f"<填入 {v['video']} 的路径>", "source": "user_corrections",
                  "video_key": key}
         segs = [[round(s["start"], 3), round(s["end"], 3), s["label"]] for s in shots if "label" in s]
         reals = [[round(s["start"], 3), round(s["end"], 3), s["real"]] for s in shots if "real" in s]
