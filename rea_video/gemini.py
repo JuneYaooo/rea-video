@@ -123,7 +123,7 @@ class GeminiClient:
     def _cache_file(self, prompt: str, media: list[tuple[Path, str]], max_tokens: int) -> Path | None:
         if not self.cache_dir:
             return None
-        h = hashlib.sha1(json.dumps({"prompt": prompt, "reader": "gemini", "model": self.model, "max_tokens": max_tokens,
+        h = hashlib.sha1(json.dumps({"prompt": prompt, "reader": "gemini", "base_url": self.base, "model": self.model, "max_tokens": max_tokens,
                                      "fps": CLIP_FPS}, ensure_ascii=False).encode())
         for p, mime in media:
             h.update(mime.encode())
