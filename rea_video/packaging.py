@@ -632,28 +632,55 @@ def _crowd(c: dict, cues: list[dict]) -> int:
     return sum(1 for o in cues if o is not c and o["t0"] <= t < o["t1"] and 0.7 <= o["line_h"] / max(c["line_h"], 1e-6) <= 1.4)
 
 
+def _anchors(c: dict) -> tuple[float, float, float]:
+    x, _, w, _ = c["bbox"]
+    return x, x + w / 2, x + w
+
+
 def _aligned(lane: list[dict]) -> bool:
     """Lines of one subtitle track share a horizontal anchor: centred, left- or right-aligned. Words of a page
     (a menu, a file list, a button) that happen to sit at the same height are scattered across it."""
     if len(lane) < 2:
         return True
-    anchors = ([c["bbox"][0] for c in lane], [c["bbox"][0] + c["bbox"][2] / 2 for c in lane],
-               [c["bbox"][0] + c["bbox"][2] for c in lane])
+    anchors = zip(*(_anchors(c) for c in lane))
     return min(float(np.median(np.abs(np.array(a) - np.median(a)))) for a in anchors) <= 0.05
 
 
 def classify_cues(cues: list[dict], duration: float) -> None:
     """Assign each cue a kind (subtitle / huazi / title / label / scene)."""
-    # lanes: cues stacked at the same place one after another
+    def center_y(c: dict) -> float:
+        return c["bbox"][1] + c["bbox"][3] / 2
+
+    def fits(c: dict, ref: dict) -> bool:
+        return (abs(center_y(c) - center_y(ref)) < max(0.03, 1.2 * ref["line_h"])
+                and abs(c["line_h"] - ref["line_h"]) < 0.35 * ref["line_h"]
+                and c["t0"] >= ref["t1"] - 0.6)
+
+    def competing(c: dict, lane: list[dict]) -> bool:
+        if len(lane) < 3 or c["t0"] != lane[-1]["t0"]:
+            return False
+        # Leave short stacked lines alone when they already fit in either order.
+        if fits(c, lane[-1]) and fits(lane[-1], c):
+            return False
+        # Both must fit the same lane, close in time to the last readable line.
+        return (fits(c, lane[-2]) and c["t0"] <= lane[-2]["t1"] + 0.6
+                and all(r["t1"] - r["t0"] >= 0.7 for r in lane[-3:-1]))
+
+    def continues(c: dict, recent: list[dict]) -> bool:
+        # The same left, centre or right anchor must hold for all three lines.
+        return any(max(xs) - min(xs) <= 0.05 for xs in zip(*(_anchors(r) for r in [*recent, c])))
+
     lanes: list[list[dict]] = []
     for c in sorted(cues, key=lambda c: c["t0"]):
-        cy = c["bbox"][1] + c["bbox"][3] / 2
         for lane in lanes:
-            ref = lane[-1]
-            rcy = ref["bbox"][1] + ref["bbox"][3] / 2
-            # one after another at the same place, same size: not two texts on screen together
-            if (abs(cy - rcy) < max(0.03, 1.2 * ref["line_h"]) and abs(c["line_h"] - ref["line_h"]) < 0.35 * ref["line_h"]
-                    and c["t0"] >= ref["t1"] - 0.6):
+            if competing(c, lane):
+                recent = lane[-3:-1]
+                aligned = continues(c, recent)
+                if aligned != continues(lane[-1], recent):
+                    if aligned:
+                        lane[-1], c = c, lane[-1]
+                    continue  # the other cue can still join a different lane
+            if fits(c, lane[-1]):
                 lane.append(c)
                 break
         else:

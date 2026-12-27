@@ -215,6 +215,19 @@
 - 语音识别自带的情绪标签在这 72 段里只有 2 段给出结果，不参与判断情绪。
 - 表演出来的情绪和生活里的不同，放慢的人脸片段对能看视频的模型有多大帮助没有测。
 
+## 11. 录屏文字和字幕同时出现
+
+对照 `45b788f`，不开 VLM、不分离声音、不做人工纠正。以下只检查字幕分轨和导出。本次没有本地的 `labels.yaml` 和 `holdout*.yaml`，未重测上面的评测集。
+
+| 样片 | 原结果 | 调整后 |
+|---|---|---|
+| `dual_role.mp4` 第 10 镜（RapidOCR 3.10.1） | SRT 末尾是 `scripts`、`references`，ASS 混入 `references`，两者都缺末句 | 两者均保留前 12 句，恢复「先别删，拿它查查」。两个目录名仍在画面文字里 |
+| 本地 Chromium 录屏（6 秒，英文 OCR） | 列表放大时，`Landscapes` 和末句同时进入 SRT、ASS | 两者都只保留原有的 4 句字幕 |
+
+`dual_role.mp4` 的 125 条识别结果中，互换 18 秒同时开始的两条文字，调整后两种顺序的 SRT 完全相同。用 rapidocr-onnxruntime 1.4.4 时，第 6 镜的三段报告正文仍单独成轨。
+
+另用 RapidOCR 3.10.1 重放 `salted_egg`、`unboxing`、`v10_oiioii_gen_coding_first`、`v11_tiktok_original` 和 `v12_oiioii_juicer_remake` 的分类输入。共 492 条文字，分轨和类型均未变化，其中 `salted_egg` 的 42 句和 `unboxing` 的 31 句字幕全部保留。
+
 ## 已知局限
 
 1. 实拍样本只有 3 条（都是 60fps 抖音手机视频）；没有真实的 Ken Burns 样本，只在合成视频上测过。
