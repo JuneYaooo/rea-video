@@ -226,7 +226,9 @@
 
 `dual_role.mp4` 的 125 条识别结果中，互换 18 秒同时开始的两条文字，调整后两种顺序的 SRT 完全相同。用 rapidocr-onnxruntime 1.4.4 时，第 6 镜的三段报告正文仍单独成轨。
 
-另用 RapidOCR 3.10.1 重放 `salted_egg`、`unboxing`、`v10_oiioii_gen_coding_first`、`v11_tiktok_original` 和 `v12_oiioii_juicer_remake` 的分类输入。共 492 条文字，分轨和类型均未变化，其中 `salted_egg` 的 42 句和 `unboxing` 的 31 句字幕全部保留。
+**同时开始、时长不同的两句对白**。6 秒合成片里，偏左的「好的」（3.0–3.5 秒）和居中的「大家看第一张图」（3.0–4.5 秒）同时出现。`45b788f` 导出 5 句，`ede1d8b` 把「好的」判为花字，只剩 4 句。修正后 SRT 和 ASS 均恢复 5 句，与 `45b788f` 逐字节一致。
+
+另用 RapidOCR 3.10.1 重放 `qing_mv`、`salted_egg`、`unboxing`、`v10_oiioii_gen_coding_first`、`v11_tiktok_original` 和 `v12_oiioii_juicer_remake` 的分类输入。共 563 条文字，在相同语言设置下比较三个版本，分轨、类型和 SRT 均未变化。
 
 ## 已知局限
 

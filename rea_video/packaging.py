@@ -671,6 +671,7 @@ def classify_cues(cues: list[dict], duration: float) -> None:
         return any(max(xs) - min(xs) <= 0.05 for xs in zip(*(_anchors(r) for r in [*recent, c])))
 
     lanes: list[list[dict]] = []
+    replies: list[tuple[dict, dict]] = []
     for c in sorted(cues, key=lambda c: c["t0"]):
         for lane in lanes:
             if competing(c, lane):
@@ -679,6 +680,8 @@ def classify_cues(cues: list[dict], duration: float) -> None:
                 if aligned != continues(lane[-1], recent):
                     if aligned:
                         lane[-1], c = c, lane[-1]
+                    if center_y(c) > 0.78 and 0 < len(_norm(c["text"])) <= 2 and fits(lane[-1], c):
+                        replies.append((c, lane[-1]))
                     continue  # the other cue can still join a different lane
             if fits(c, lane[-1]):
                 lane.append(c)
@@ -740,6 +743,12 @@ def classify_cues(cues: list[dict], duration: float) -> None:
             if not (track and abs(c["bbox"][1] + c["bbox"][3] / 2 - tcy) < max(0.03, 1.2 * th)
                     and abs(c["line_h"] - th) < 0.35 * th):
                 c["_page"], c["_sub_lane"] = True, False
+    # Let a short reply keep its own track if it has one. Otherwise it can share
+    # the simultaneous caption's lane without changing that lane's style or timing tests.
+    for reply, caption in replies:
+        if len(lanes[reply["lane"]]) == 1 and caption["_sub_lane"]:
+            reply["lane"] = caption["lane"]
+            reply["_sub_lane"] = True
     for c in cues:
         st = c.get("style") or {}
         score, why = _decor_score(c)
