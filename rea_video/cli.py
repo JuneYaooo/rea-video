@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -588,18 +589,21 @@ def cmd_assemble(args) -> int:
 def cmd_tiles(args) -> int:
     """Time-labelled frame grid for close inspection of a passage."""
     import cv2
-    import numpy as np
 
     from .media import extract_frame, video_info
     from .visual import shot_sheet
 
     # bad numbers used to die deep inside numpy / PIL with a traceback, or silently print an empty result
+    if not math.isfinite(args.every):
+        raise SystemExit(U("rea-video: --every 必须为有限数字", "rea-video: --every must be finite"))
     if args.every <= 0:
         raise SystemExit(U("rea-video: --every 必须大于 0（两次抽帧的间隔秒数）", "rea-video: --every must be greater than 0 (seconds between frames)"))
     if Path(args.video).is_dir() and (Path(args.video) / "breakdown.json").is_file():
         pkg_dir = Path(args.video)
         sp = Path(read_json(pkg_dir / "breakdown.json")["source"]["path"])
         args.video = str(pkg_dir / sp if not sp.is_absolute() and (pkg_dir / sp).is_file() else sp)  # a package: its source video
+    if not math.isfinite(args.start):
+        raise SystemExit(U("rea-video: --start 必须为有限数字", "rea-video: --start must be finite"))
     if args.start < 0:
         raise SystemExit(U("rea-video: --start 不能小于 0", "rea-video: --start cannot be negative"))
     if args.cols < 1:
@@ -610,9 +614,10 @@ def cmd_tiles(args) -> int:
         raise SystemExit(U("rea-video: --cell 至少为 1", "rea-video: --cell must be at least 1"))
     info = video_info(args.video)
     end = args.end if args.end is not None else info.duration
+    if not math.isfinite(end):
+        raise SystemExit(U("rea-video: --end 或视频时长必须为有限数字", "rea-video: --end or video duration must be finite"))
     if args.start >= end:
         raise SystemExit(U(f"rea-video: --end 必须大于 --start（视频时长 {info.duration:.2f} 秒）", f"rea-video: --end must be after --start (video is {info.duration:.2f} s)"))
-    times = list(np.arange(args.start, end, args.every))[: args.max]
     import tempfile
 
     focus_box = None
@@ -627,7 +632,11 @@ def cmd_tiles(args) -> int:
         focus_box = vals
     frames, kept_times = [], []
     with tempfile.TemporaryDirectory() as tmpd:
-        for i, t in enumerate(times):
+        # Apply the limit before producing timestamps; np.arange(... )[:max] allocated the whole interval first.
+        for i in range(args.max):
+            t = args.start + i * args.every
+            if t >= end:
+                break
             if focus_box:  # a region of the frame, enlarged to the cell width (x0,y0,x1,y1 in 0-1)
                 x0, y0, x1, y1 = focus_box
                 p = extract_frame(args.video, float(t), Path(tmpd) / f"tile_{i:03d}.jpg")
