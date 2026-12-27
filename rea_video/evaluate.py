@@ -8,7 +8,7 @@ import yaml
 
 from .classify import LABELS
 from .pipeline import PACKAGING_VERSION, decode_fingerprint, decompose, finalize
-from .util import LOG, read_json, round_floats, write_json
+from .util import LOG, read_json, round_floats, sha256_file, write_json
 
 
 def _expand(path: str) -> str:
@@ -270,6 +270,9 @@ def evaluate(labels_path: Path, out: Path, use_vlm: bool = False, ocr: bool = Tr
         stored = read_json(bfile) if reuse and bfile.is_file() and (not only or entry["id"] not in only) else None
         if stored and stored.get("analysis", {}).get("decode_fp") != decode_fingerprint():
             LOG.info("%s: the measuring code changed since this breakdown was stored, decoding again", entry["id"])
+            stored = None
+        if stored and stored.get("source", {}).get("sha256") != sha256_file(Path(path)):
+            LOG.info("%s: the video changed or its stored digest is missing, decoding again", entry["id"])
             stored = None
         if stored and (not use_vlm or stored["analysis"]["vlm"].get("used")):
             b = stored
