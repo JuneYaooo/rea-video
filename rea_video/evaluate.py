@@ -274,6 +274,9 @@ def evaluate(labels_path: Path, out: Path, use_vlm: bool = False, ocr: bool = Tr
         if stored and stored.get("source", {}).get("sha256") != sha256_file(Path(path)):
             LOG.info("%s: the video changed or its stored digest is missing, decoding again", entry["id"])
             stored = None
+        if stored and stored.get("analysis", {}).get("ocr") != ocr:
+            LOG.info("%s: the OCR setting changed or was not stored, decoding again", entry["id"])
+            stored = None
         if stored and (not use_vlm or stored["analysis"]["vlm"].get("used")):
             b = stored
             from .media import video_info
