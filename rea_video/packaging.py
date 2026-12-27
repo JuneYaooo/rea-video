@@ -656,6 +656,12 @@ def classify_cues(cues: list[dict], duration: float) -> None:
                 and abs(c["line_h"] - ref["line_h"]) < 0.35 * ref["line_h"]
                 and c["t0"] >= ref["t1"] - 0.6)
 
+    def share_anchor(*lines: dict) -> bool:
+        return any(max(xs) - min(xs) <= 0.05 for xs in zip(*map(_anchors, lines)))
+
+    def established(lines: list[dict]) -> bool:
+        return all(r["t1"] - r["t0"] >= 0.7 for r in lines) and share_anchor(*lines)
+
     def competing(c: dict, lane: list[dict]) -> bool:
         if len(lane) < 3 or c["t0"] != lane[-1]["t0"]:
             return False
@@ -664,11 +670,7 @@ def classify_cues(cues: list[dict], duration: float) -> None:
             return False
         # Both must fit the same lane, close in time to the last readable line.
         return (fits(c, lane[-2]) and c["t0"] <= lane[-2]["t1"] + 0.6
-                and all(r["t1"] - r["t0"] >= 0.7 for r in lane[-3:-1]))
-
-    def continues(c: dict, recent: list[dict]) -> bool:
-        # The same left, centre or right anchor must hold for all three lines.
-        return any(max(xs) - min(xs) <= 0.05 for xs in zip(*(_anchors(r) for r in [*recent, c])))
+                and established(lane[-3:-1]))
 
     lanes: list[list[dict]] = []
     replies: list[tuple[dict, dict]] = []
@@ -676,14 +678,21 @@ def classify_cues(cues: list[dict], duration: float) -> None:
         for lane in lanes:
             if competing(c, lane):
                 recent = lane[-3:-1]
-                aligned = continues(c, recent)
-                if aligned != continues(lane[-1], recent):
+                aligned = share_anchor(*recent, c)
+                if aligned != share_anchor(*recent, lane[-1]):
                     if aligned:
                         lane[-1], c = c, lane[-1]
                     if center_y(c) > 0.78 and 0 < len(_norm(c["text"])) <= 2 and fits(lane[-1], c):
                         replies.append((c, lane[-1]))
                     continue  # the other cue can still join a different lane
-            if fits(c, lane[-1]):
+            ref = lane[-1]
+            if fits(c, ref):
+                # Keep the caption as the reference when smaller, off-anchor text
+                # appears and disappears within it faster than settle_cues can show.
+                if (len(lane) >= 2 and ref["t0"] < c["t0"] and c["t1"] < ref["t1"]
+                        and c["t1"] - c["t0"] < 0.15 and c["line_h"] < ref["line_h"]
+                        and established(lane[-2:]) and not share_anchor(*lane[-2:], c)):
+                    continue
                 lane.append(c)
                 break
         else:
