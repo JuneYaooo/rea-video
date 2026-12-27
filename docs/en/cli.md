@@ -27,6 +27,16 @@ The first decompose downloads the audio separation models to `~/.cache/rea-video
 
 Once the skill is installed, tell Claude Code, Codex or zcode something like "break down xxx.mp4 and tell me whether it's AI-made". The agent follows [SKILL.md](../../skills/rea-video/SKILL.md): check memory, decompose, review the frames, deliver from the template.
 
+### Chinese fonts on Linux (optional)
+
+If Chinese labels in `storyboard.jpg` all look like identical boxes, rea-video may have fallen back to DejaVu Sans. Check which font it uses in the Python environment where you run rea-video:
+
+```bash
+python3 -c 'from rea_video.visual import _font; font = _font(21); print(getattr(font, "path", type(font).__name__))'
+```
+
+On Ubuntu, install a Chinese font with `sudo apt install fonts-noto-cjk`. Run the check again to confirm it selects `NotoSansCJK-Regular.ttc`, then rerun your original `rea-video decompose` command and open the regenerated `storyboard.jpg` in the output directory.
+
 ## Quick start
 
 Reports are in Chinese by default. Add `--lang en` to `decompose`, or run `rea-video prefs lang en` once.

@@ -27,6 +27,16 @@ Claude Code 也可以按插件装 skill（CLI 仍需 `pip install`，skill 第�
 
 装好 skill 后，在 Claude Code / Codex / zcode 里直接说"帮我拆解这条视频 xxx.mp4，看看是不是 AI 做的"即可，agent 会按 [SKILL.md](../skills/rea-video/SKILL.md) 的流程跑：先看记忆 → 拆解 → 看图复核 → 按模板交付。
 
+### Linux 中文字体（可选）
+
+如果 `storyboard.jpg` 里的中文标签全是相同的方框，可能是因为系统缺少中文字体，程序回退到了 DejaVu Sans。在运行 rea-video 的 Python 环境中查看实际选用的字体：
+
+```bash
+python3 -c 'from rea_video.visual import _font; font = _font(21); print(getattr(font, "path", type(font).__name__))'
+```
+
+在 Ubuntu 上可用 `sudo apt install fonts-noto-cjk` 安装中文字体。再次运行上面的命令，确认选中了 `NotoSansCJK-Regular.ttc`，然后重新运行原来的 `rea-video decompose` 命令，查看输出目录中新生成的 `storyboard.jpg`。
+
 ## 快速开始
 
 ```bash
