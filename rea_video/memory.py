@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .classify import LABEL_ZH, LABELS, top
 from .i18n import T, U, semi
-from .util import ASR_LANGS, OCR_LANGS
+from .util import ASR_LANGS, OCR_LANGS, read_json
 
 PREF_KEYS = {
     "engine": "复刻计划默认的视频引擎（decompose / remake-plan 的 --engine）",
@@ -56,7 +56,7 @@ def home() -> Path:
 
 def load_prefs() -> dict:
     try:
-        return json.loads((home() / "prefs.json").read_text(encoding="utf-8"))
+        return read_json(home() / "prefs.json")
     except (OSError, ValueError):
         return {}
 
