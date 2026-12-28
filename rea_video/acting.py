@@ -120,7 +120,7 @@ def clip(video: Path, rec: dict, out: Path, slow: int = SLOW_FEW) -> Path:
         x, y, w, h = f["box"]
         part = out.with_name(f"{out.stem}.part.mp4")  # a clip cut short by an error is not taken for a finished one next time
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{rec['start']:.3f}", "-t", f"{min(rec['end'] - rec['start'], 12.0):.3f}",
-                        "-i", str(video), "-an", "-vf",
+                        "-i", str(video), "-map", "0:V:0", "-an", "-vf",
                         f"crop=trunc(iw*{w}/2)*2:trunc(ih*{h}/2)*2:trunc(iw*{x}):trunc(ih*{y}),setpts={slow}*PTS,scale=-2:'min(480,2*ih)'",
                         "-c:v", "libx264", "-crf", "20", "-preset", "fast", "-pix_fmt", "yuv420p", str(part)], check=True, capture_output=True)
         part.replace(out)
