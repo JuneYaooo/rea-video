@@ -391,7 +391,10 @@ def parse_found(ans: dict, dur: float) -> list[dict]:
 def _tile(v, n: int) -> tuple[int, int] | str | None:
     """"07" -> (7, 7); "07-09" -> (7, 9); "before" / "after"; anything else None."""
     if isinstance(v, (int, float)) and not isinstance(v, bool):
-        v = str(int(v))
+        if isinstance(v, float) and not v.is_integer():  # includes NaN and infinity
+            return None
+        i = int(v)
+        return (i, i) if 0 <= i < n else None
     if not isinstance(v, str):
         return None
     v = v.strip().split()[0] if v.strip() else ""
@@ -410,7 +413,7 @@ def _tile(v, n: int) -> tuple[int, int] | str | None:
 def _yes(v) -> tuple[bool, float]:
     if isinstance(v, bool):
         return v, 1.0
-    s = str(v or "yes").strip().split()
+    s = str(v or "yes").split() or ["yes"]  # whitespace-only is the same as a blank answer
     p = float(s[1]) if len(s) > 1 and _P.match(s[1]) else 0.9
     return s[0].lower() not in ("no", "false", "否"), p
 
