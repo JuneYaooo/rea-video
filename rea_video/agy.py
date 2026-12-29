@@ -108,7 +108,8 @@ class AgyClient:
                 if run.returncode != 0 or envelope.get("status") not in (None, "SUCCESS"):
                     said = (run.stderr or run.stdout or f"exit {run.returncode}").strip()
                     if re.search(r"not eligible|accounts\.google\.com|sign(?:ing)?[ -]?in|log ?in|authenticat", said, re.I):
-                        err = AgyError(f"agy needs signing in: {re.sub(r'https?://\S+', '', said).strip()[:160]}")
+                        why = re.sub(r"https?://\S+", "", said).strip()  # Python < 3.12 takes no backslash inside an f-string
+                        err = AgyError(f"agy needs signing in: {why[:160]}")
                         err.signed_out = True
                         raise err
                     last = said[-300:]
