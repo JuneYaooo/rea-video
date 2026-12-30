@@ -74,6 +74,8 @@ def build(video: Path, shots: list[dict], out: Path, fps: float, sound: bool) ->
         while last is not None and k < len(wanted):  # the stream ended a little before its stated length
             put(last)
             k += 1
+        if last is None:
+            return {"whole": "review_video/whole.mp4", "reels": []}
         for g, group in enumerate(groups):
             file = folder / f"reel_{g + 1:02d}.mp4"
             subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-framerate", f"{1 / hold:.4f}", "-i", f"{tmp}/{g:03d}_%04d.jpg",
