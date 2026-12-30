@@ -130,7 +130,10 @@ class ClaudeClient:
         return f"{self.model or 'default'} @ claude"
 
     def _key(self, prompt: str, media: list[tuple[Path, str]]) -> str:
-        h = hashlib.sha1(json.dumps({"prompt": prompt, "reader": "claude", "model": self.model}, ensure_ascii=False).encode())
+        h = hashlib.sha1(json.dumps(
+            {"prompt": prompt, "reader": "claude", "model": self.model, "effort": self.effort, "clip_frames": self.clip_frames},
+            ensure_ascii=False,
+        ).encode())
         for p, mime in media:
             h.update(mime.encode())
             h.update(hashlib.sha1(Path(p).read_bytes()).digest())
