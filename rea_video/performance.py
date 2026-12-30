@@ -11,6 +11,8 @@ per shot `performance`) or the per-shot VLM pass. The agent's answer wins where 
 """
 from __future__ import annotations
 
+import math
+
 from .i18n import LangDict, T, semi
 
 INTENSITY = ("low", "mid", "high")
@@ -69,7 +71,7 @@ def _move(v: dict) -> dict:
         n = int(v.get("movers") or 0)
         if n > 0:
             out["movers"] = min(n, 50)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         pass
     fb = v.get("full_body")
     if isinstance(fb, bool) or str(fb).lower() in ("true", "false"):
@@ -89,10 +91,13 @@ def clean(v) -> dict | None:
     for a in v.get("arc") or [] if isinstance(v.get("arc"), list) else []:
         if isinstance(a, dict) and _txt(a.get("state")):
             try:
-                t = round(max(0.0, float(a.get("t", 0) or 0)), 2)
-            except (TypeError, ValueError):
-                t = 0.0
-            arc.append({"t": t, "state": _txt(a.get("state"), 80)})
+                raw = a.get("t", 0)
+                t = float(0 if raw is None or raw == "" else raw)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(t):
+                continue
+            arc.append({"t": round(max(0.0, t), 2), "state": _txt(a.get("state"), 80)})
     out = {"who": _txt(v.get("who"), 30), "emotion": _txt(v.get("emotion"), 20), "intensity": intensity_code(v.get("intensity")),
            "face": _txt(v.get("face")), "body": _txt(v.get("body")), "arc": sorted(arc, key=lambda a: a["t"])[:6],
            "voice": _txt(v.get("voice"), 100), "key": v.get("key") is True or str(v.get("key")).lower() == "true",
