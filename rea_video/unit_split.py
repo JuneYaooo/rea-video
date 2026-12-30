@@ -83,7 +83,7 @@ def group_pieces(pieces: list[tuple[int, int]], n_shots: int, ref_mid: list[floa
     """Group consecutive pieces into `n_shots` runs, best match on time position, length and layout. Every piece goes
     to exactly one shot, so nothing in the clip is lost."""
     k = len(pieces)
-    if k < n_shots:
+    if n_shots <= 0 or k < n_shots:
         return None
     total = float(pieces[-1][1] - pieces[0][0]) or 1.0
     t0 = pieces[0][0]
