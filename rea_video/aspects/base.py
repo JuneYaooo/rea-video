@@ -178,19 +178,23 @@ def field_table(aspect: Aspect, shots: list[dict], b: dict, measured: dict) -> l
 
 def weighted_median(pairs: list[tuple[float, float]]) -> float | None:
     """(value, weight) pairs -> weighted median."""
-    pairs = [(v, w) for v, w in pairs if v is not None]
-    if not pairs:
+    clean = [(float(v), float(w)) for v, w in pairs
+             if isinstance(v, (int, float)) and not isinstance(v, bool)
+             and isinstance(w, (int, float)) and not isinstance(w, bool)
+             and np.isfinite(v) and np.isfinite(w) and w > 0]
+    if not clean:
         return None
-    pairs.sort()
-    cw = np.cumsum([w for _, w in pairs])
-    return float(pairs[int(np.searchsorted(cw, cw[-1] / 2))][0])
+    clean.sort()
+    cw = np.cumsum([w for _, w in clean])
+    idx = min(int(np.searchsorted(cw, cw[-1] / 2)), len(clean) - 1)
+    return clean[idx][0]
 
 
 def weighted_mode(pairs: list[tuple[str, float]]) -> tuple[str | None, dict[str, float]]:
     c: Counter = Counter()
     for v, w in pairs:
-        if v:
-            c[v] += w
+        if v and isinstance(w, (int, float)) and not isinstance(w, bool) and np.isfinite(w) and w > 0:
+            c[v] += float(w)
     tot = sum(c.values()) or 1.0
     share = {k: round(v / tot, 3) for k, v in c.most_common()}
     return (c.most_common(1)[0][0] if c else None), share
