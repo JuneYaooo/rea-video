@@ -57,7 +57,7 @@ class Camera(Aspect):
         main = filmed_shots(shots, b)
         if not main:
             return {}
-        res = {r["index"]: (r.get("aspects") or {}).get(self.key, {}).get("result") or {} for r in main}
+        res = {r["index"]: ((r.get("aspects") or {}).get(self.key) or {}).get("result") or {} for r in main}
         sup, shares = weighted_mode([(res[r["index"]].get("support"), r["duration"]) for r in main])
         # "mixed" when a second way of holding the camera covers a real part of the video
         second = sorted(shares.items(), key=lambda kv: -kv[1])[1:2]
