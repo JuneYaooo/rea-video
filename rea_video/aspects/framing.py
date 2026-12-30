@@ -5,6 +5,8 @@ subject's area (rough: a hand on a desk and a product close-up can both fill the
 the image readers."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from ..i18n import LangDict, T, join, semi
@@ -21,9 +23,10 @@ AREA_SIZES = [(0.45, "cu"), (0.22, "mcu"), (0.08, "ms"), (0.0, "fs")]
 
 
 def size_from(table, v: float | None) -> str | None:
-    if v is None:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
         return None
-    return SIZES[next(name for th, name in table if v >= th)]
+    name = next((name for th, name in table if v >= th), None)
+    return SIZES[name] if name is not None else None
 
 
 def shot_size(face_h: float | None) -> str | None:
