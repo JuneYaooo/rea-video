@@ -228,6 +228,12 @@ def fetch(url: str, dest: Path, timeout: float = 60.0) -> None:
         shutil.copyfileobj(resp, f, 1 << 20)
 
 
+def concat_line(path: str | Path) -> str:
+    """The ``file`` line of an ffmpeg concat list. Inside its quotes only a quote is special: it ends the name, so one
+    that belongs to the path (a folder called John's clips) is written as '\\''."""
+    return "file '" + str(path).replace("'", "'\\''") + "'"
+
+
 def sha256_file(path: Path) -> str:
     import hashlib
 
