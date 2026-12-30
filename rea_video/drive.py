@@ -26,7 +26,7 @@ from .readings import shot_overlay_text
 from . import dance
 from .i18n import T, semi, shot_ids
 from .media import iter_frames, scaled_size, video_info
-from .util import LOG, read_json, write_image, write_json
+from .util import LOG, concat_line, read_json, write_image, write_json
 
 CURVE_FPS = 12.0
 CURVE_W = 160
@@ -613,7 +613,7 @@ def join(out: Path, results: Path | None = None) -> dict:
             _fit_clip(paths[s["id"]], f, max(1, int(round(s["end"] * fps)) - int(round(s["start"] * fps))), (w, h), fps)
             fitted.append(f)
         lst = jdir / f"block_{k:02d}.txt"
-        lst.write_text("".join(f"file '{f.resolve()}'\n" for f in fitted), encoding="utf-8")
+        lst.write_text("".join(concat_line(f.resolve()) + "\n" for f in fitted), encoding="utf-8")
         whole = jdir / f"block_{k:02d}.mp4"
         _ff(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(whole)])
         a, z = blk[0]["start"], blk[-1]["end"]

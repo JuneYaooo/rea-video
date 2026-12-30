@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 from .media import duration_s
-from .util import LOG, read_json, read_image
+from .util import LOG, concat_line, read_json, read_image
 
 
 def _ff(args: list[str], cwd: Path | None = None) -> None:
@@ -354,7 +354,7 @@ def unit_shots(b: dict, results: dict, udir: Path, size: tuple[int, int], fps: f
         whole = fitted[0]
         if len(fitted) > 1:
             lst = udir / f"{uid}.txt"
-            lst.write_text("".join(f"file '{f.resolve()}'\n" for f in fitted), encoding="utf-8")
+            lst.write_text("".join(concat_line(f.resolve()) + "\n" for f in fitted), encoding="utf-8")
             whole = udir / f"{uid}.mp4"
             _ff(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(whole)])
         at = 0
@@ -422,7 +422,7 @@ def assemble(breakdown_path: Path, results_path: Path, out_dir: Path | None = No
             legend.append((sh["index"], "original"))
         parts.append(seg)
     lst = seg_dir / "concat.txt"
-    lst.write_text("".join("file '" + str(p.resolve()).replace("'", "'\\''") + "'\n" for p in parts), encoding="utf-8")
+    lst.write_text("".join(concat_line(p.resolve()) + "\n" for p in parts), encoding="utf-8")
     silent = out_dir / "remake_silent.mp4"
     _ff(["-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(silent)])
     overlay_log: dict = {}
