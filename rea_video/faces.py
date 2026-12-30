@@ -107,8 +107,10 @@ def shot_faces(frames: list[np.ndarray], max_frames: int = 6) -> dict:
     sampled frame (including medium/full-shot faces on 16:9 landscape, for framing and format aspects)."""
     if not frames:
         return {"presence": 0.0, "frames": []}
-    step = max(1, len(frames) // max_frames)
-    picked = list(range(0, len(frames), step))[:max_frames]
+    # Spread picks evenly from first to last sample (as shot_sheet / choose_keyframes do); stride + slice
+    # front-loads them and drops the end of a shot (e.g. indices 0,2,4,6,8,10 out of 16).
+    k = min(max(1, int(max_frames)), len(frames))
+    picked = sorted({int(round(v)) for v in np.linspace(0, len(frames) - 1, k)})
     per = []
     for i in picked:
         fs = [f for f in detect(frames[i], min_area=0.004) if f["area"] >= MIN_AREA or (f["box"][3] >= 0.08 and f["score"] >= 0.8)]
