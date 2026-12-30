@@ -111,6 +111,8 @@ def extract_effects(src: str | Path, out_dir: str | Path) -> dict:
 
 def _kind(seg: np.ndarray) -> str:
     """Coarse type from duration, brightness and tonality: click / pop / ding / whoosh / impact / other."""
+    if len(seg) == 0:
+        return "other"
     dur = len(seg) / SR
     spec = np.abs(np.fft.rfft(seg * np.hanning(len(seg)))) + 1e-9
     freqs = np.fft.rfftfreq(len(seg), 1 / SR)
@@ -207,4 +209,3 @@ def group(events: list[dict], wav: str | Path) -> list[dict]:
         else:
             groups.append({"id": f"F{len(groups) + 1}", "members": [i], "rep": i})
     return groups
-
