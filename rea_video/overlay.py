@@ -236,7 +236,7 @@ def summarize_text(items: list[dict]) -> dict:
         cy = it["bbox"][1] + it["bbox"][3] / 2
         hit = None
         for tr in tracks:
-            if tr["band"] == it["band"] and abs(tr["cy"] - cy) < 0.06:
+            if tr["band"] == it["band"] and abs(tr["cx"] - cx) < 0.06:
                 hit = tr
                 break
         if hit is None:
