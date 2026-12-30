@@ -40,7 +40,7 @@ class Format(Aspect):
 
         face = share(lambda r: asp(r, "framing").get("subject") == "face")
         focus = share(lambda r: asp(r, "framing").get("subject") == "focus")
-        from_above = share(lambda r: any(w in (asp(r, "framing").get("camera_angle") or "").lower() for w in ABOVE_WORDS))
+        from_above = share(lambda r: any(w in str(asp(r, "framing").get("camera_angle") or "").lower() for w in ABOVE_WORDS))
         fixed = share(lambda r: asp(r, "camera").get("support") == "fixed")
         handheld = share(lambda r: asp(r, "camera").get("support") in ("handheld", "moving"))
         speech = bool(((b.get("audio") or {}).get("voice") or {}).get("present"))
