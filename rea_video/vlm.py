@@ -699,6 +699,12 @@ def normalize_whole(raw) -> dict | None:
     for k, sub in (("narration", "lines"), ("music", "segments")):
         if k in w and sub in w[k]:
             w[k] = dict(w[k], **{sub: _items(w[k][sub])})
+    if isinstance(w.get("music"), dict):
+        m = dict(w["music"])
+        for k in ("style", "genre", "mood"):
+            if k in m and m[k] is not None and not isinstance(m[k], str):
+                m[k] = _text(m[k])
+        w["music"] = m
     for k in ("summary", "format", "hook", "ambience", "mix", "style", "overall_production"):
         if k in w and w[k] is not None and not isinstance(w[k], str):
             w[k] = str(w[k])
