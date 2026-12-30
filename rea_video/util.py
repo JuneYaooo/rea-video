@@ -56,9 +56,10 @@ def dumps_rows(data: dict) -> str:
     return "{\n" + ",\n".join(lines) + "\n}\n"
 
 
-def read_json(path: Path) -> Any:
+def read_json(path: Path, *, verify_source: bool = False) -> Any:
+    """Read JSON; opt into source identity checks when the caller will use the media."""
     data = json.loads(Path(path).read_text(encoding="utf-8-sig"))  # Windows editors may save answers with a BOM
-    return _local_breakdown(data, Path(path).parent) if Path(path).name == BREAKDOWN else data
+    return _local_breakdown(data, Path(path).parent, verify_source=verify_source) if Path(path).name == BREAKDOWN else data
 
 
 # A package gets shared, so breakdown.json must not carry where the video sits on this machine (a home directory names
@@ -117,11 +118,13 @@ def _portable_breakdown(data: Any, root: Path) -> Any:
     if not isinstance(data, dict) or not isinstance(data.get("source"), dict):
         return data
     src = dict(data["source"])
+    unresolved = src.pop("_unresolved_path", "")
+    src.pop("_source_override", None)
     path = str(src.get("path") or "")
     if path and (Path(path).is_absolute() or not _is_rooted_path(path)) and Path(path).is_file():
         _remember_source(src, str(Path(path).resolve()))
-    if path:
-        src["path"] = src.get("filename") or _path_name(path)
+    if path or unresolved:
+        src["path"] = src.get("filename") or _path_name(path or unresolved)
     out = {**data, "source": src}
     stems = data.get("stems")
     effects = str(stems.get("effects") or "") if isinstance(stems, dict) else ""
@@ -136,14 +139,17 @@ def _portable_breakdown(data: Any, root: Path) -> Any:
     return out
 
 
-def _local_breakdown(data: Any, root: Path) -> Any:
+def _local_breakdown(data: Any, root: Path, *, verify_source: bool = False) -> Any:
     """The source path back as a usable local path: the remembered one, else next to the package."""
     if not isinstance(data, dict) or not isinstance(data.get("source"), dict):
         return data
     src = data["source"]
     path = str(src.get("path") or "")
-    if not path or Path(path).is_absolute():
+    if not path:
         return data
+    if Path(path).is_absolute():
+        # A hand-edited absolute path is an intentional override.
+        return {**data, "source": {**src, "_source_override": True}} if verify_source else data
     candidates = [Path(_SOURCES_SEEN[_source_key(src)])] if _source_key(src) in _SOURCES_SEEN else []
     try:
         f = _sources_file()
@@ -154,8 +160,42 @@ def _local_breakdown(data: Any, root: Path) -> Any:
         pass
     root = Path(root).resolve()
     candidates += [root / path, root.parent / path, root.parent / "videos" / path, root.parent.parent / path]
-    found = next((c for c in candidates if c.is_file()), root / path)
-    return {**data, "source": {**src, "path": str(found)}}
+    rejected = False
+    for candidate in dict.fromkeys(candidates):
+        if not candidate.is_file():
+            continue
+        if verify_source and (src.get("sha256_head") or src.get("sha256")):
+            digest = _matching_source_digest(candidate, src)
+            if digest is None:
+                rejected = True
+                continue
+            src = {**src, "sha256": digest}
+        return {**data, "source": {**src, "path": str(candidate)}}
+    if rejected:
+        LOG.warning("no matching source video for %s; place the original at %s or set its absolute path in breakdown.json", path, root / path)
+        return {**data, "source": {**src, "path": "", "_unresolved_path": path}}
+    return {**data, "source": {**src, "path": str(root / path)}}
+
+
+SOURCE_HASH_HEAD_BYTES = 64 << 20
+
+
+def _matching_source_digest(path: Path, src: dict) -> str | None:
+    """Reject a different prefix before reading the rest; return the full digest of a match."""
+    import hashlib
+
+    h = hashlib.sha256()
+    try:
+        with path.open("rb") as f:
+            h.update(f.read(SOURCE_HASH_HEAD_BYTES))
+            if src.get("sha256_head") and h.hexdigest() != src["sha256_head"]:
+                return None
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+    except OSError:
+        return None
+    digest = h.hexdigest()
+    return digest if not src.get("sha256") or digest == src["sha256"] else None
 
 
 def _json_default(value: Any) -> Any:

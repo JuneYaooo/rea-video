@@ -31,7 +31,7 @@ def main() -> None:
     from rea_video.util import read_json
 
     bpath = Path(args.breakdown).expanduser().resolve()
-    b = read_json(bpath)
+    b = read_json(bpath, verify_source=True)
     analysis_path = export_capsule_analysis(b, bpath.with_name("capsule_analysis.json"), keep_source_text=args.keep_source_text)
     analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
 

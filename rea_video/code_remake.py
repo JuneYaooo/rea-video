@@ -40,9 +40,9 @@ def _display_even(src: dict) -> tuple[int, int]:
     return max(2, w - w % 2), max(2, h - h % 2)
 
 
-def build_spec(out: Path) -> dict:
+def build_spec(out: Path, *, breakdown: dict | None = None) -> dict:
     """spec.json for the code-rendered scenes of a breakdown, before matching."""
-    b = read_json(out / "breakdown.json")
+    b = breakdown if breakdown is not None else read_json(out / "breakdown.json", verify_source=True)
     src = b.get("source") or {}
     fdir = out / "frames"
     want = sorted(s.get("index") for s in b.get("shots", []) if shot_label(s) == "code_render")
@@ -84,10 +84,10 @@ def _side(bgr: np.ndarray, boxes: list) -> dict:
             "rest": float(L[~m].mean()) if (~m).any() else 0.0}
 
 
-def match(out: Path, spec_path: Path, rounds: int = 5) -> list[dict]:
+def match(out: Path, spec_path: Path, rounds: int = 5, *, breakdown: dict | None = None) -> list[dict]:
     """Match each scene's particle count, brightness and background glow to the original's middle frame: render
     that frame, measure it the same way as the original, scale, repeat."""
-    b = read_json(out / "breakdown.json")
+    b = breakdown if breakdown is not None else read_json(out / "breakdown.json", verify_source=True)
     video = (b.get("source") or {}).get("path")
     boxes = _text_boxes(out, b)
     spec = read_json(spec_path)
@@ -124,7 +124,7 @@ def match(out: Path, spec_path: Path, rounds: int = 5) -> list[dict]:
 def code_remake(out: Path, reset: bool = False, render: bool = True, score: bool = True) -> dict:
     """Write (or keep) out/code, render remake.mp4 and score it against the original."""
     out = Path(out)
-    b = read_json(out / "breakdown.json")
+    b = read_json(out / "breakdown.json", verify_source=True)
     if not any(shot_label(s) == "code_render" for s in b.get("shots", [])) and not (out / "frames" / "scenes.json").exists():
         raise ValueError(T("没有代码渲染镜头", "no code-rendered shots"))
     cdir = out / "code"
@@ -138,11 +138,11 @@ def code_remake(out: Path, reset: bool = False, render: bool = True, score: bool
         (cdir / "overlays.ass").write_text(to_ass(cues, aw, ah), encoding="utf-8")
         fit_ass_sizes(cdir / "overlays.ass")
     if reset or not spec_path.exists():
-        spec = build_spec(out)
+        spec = build_spec(out, breakdown=b)
         if not spec["scenes"]:
             raise ValueError(T("没有可重画的场景（先运行 rea-video frames）", "no scenes to redraw (run rea-video frames first)"))
         write_json(spec_path, spec)
-        res["matched"] = match(out, spec_path)
+        res["matched"] = match(out, spec_path, breakdown=b)
     else:
         res["kept"] = True
     if render:

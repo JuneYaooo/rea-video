@@ -373,7 +373,7 @@ def assemble(breakdown_path: Path, results_path: Path, out_dir: Path | None = No
              code_video: Path | None = None, extra: dict | None = None, retime: str = "smooth") -> str:
     """code_video: a remake of the code-rendered shots on the original timeline (`code-remake`), cut in for them.
     extra: more {shot: {"video": path}} results on top of results_path's (later ones win)."""
-    b = read_json(breakdown_path)
+    b = read_json(breakdown_path, verify_source=True)
     bdir = breakdown_path.parent
     jobs_path = results_path.with_name("jobs.json")
     raw_jobs = read_json(jobs_path)["jobs"] if jobs_path.is_file() else []

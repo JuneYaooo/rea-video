@@ -755,7 +755,7 @@ def _task_clips(task: dict, clip_dir: Path) -> list[tuple[Path, str]]:
     video = st.get("video")
     if video and not Path(video).is_file():  # task files name the video only: the package knows where it is
         pkg = next((d for d in Path(clip_dir).resolve().parents if (d / "breakdown.json").is_file()), None)
-        video = read_json(pkg / "breakdown.json")["source"]["path"] if pkg else None
+        video = read_json(pkg / "breakdown.json", verify_source=True)["source"]["path"] if pkg else None
     if not video or not Path(video).is_file():
         return []
     clip_dir.mkdir(parents=True, exist_ok=True)
