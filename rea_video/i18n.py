@@ -48,7 +48,10 @@ def lang() -> str:
 @contextlib.contextmanager
 def using(lang: str | None) -> Iterator[None]:
     """Render a block in another language (a prompt for a model that wants English inside a Chinese report)."""
-    tok = _lang.set(_norm_lang(lang) or _lang.get())
+    norm = _norm_lang(lang)
+    if norm is not None and norm not in LANGS:
+        raise ValueError(f"unsupported report language {lang!r} (choose from {', '.join(LANGS)})")
+    tok = _lang.set(norm or _lang.get())
     try:
         yield
     finally:
