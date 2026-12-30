@@ -38,7 +38,13 @@ def _dist(a: list[float], b: list[float]) -> float:
 
 def _scale(r: dict) -> float | None:
     m = ((r.get("aspects") or {}).get("framing") or {}).get("measured") or {}
-    return m.get("face_h") or (m.get("area") ** 0.5 if m.get("area") else None)
+    face_h = m.get("face_h")
+    if isinstance(face_h, (int, float)) and not isinstance(face_h, bool) and face_h > 0:
+        return float(face_h)
+    area = m.get("area")
+    if isinstance(area, (int, float)) and not isinstance(area, bool) and area > 0:
+        return float(area) ** 0.5
+    return None
 
 
 def _in_gap(t: float, segs: list, tol: float = 0.25) -> bool:
@@ -72,7 +78,7 @@ class Editing(Aspect):
         centers: list[list[float]] = []
         pos = {}
         for r in filmed:
-            sig = ((r.get("aspects") or {}).get(self.key) or {}).get("measured", {}).get("bg_signature") or []
+            sig = (((r.get("aspects") or {}).get(self.key) or {}).get("measured") or {}).get("bg_signature") or []
             d = [(_dist(sig, c), i) for i, c in enumerate(centers)]
             best = min(d) if d else (1e9, -1)
             if best[0] > SAME_POSITION:
