@@ -188,9 +188,9 @@ class Redraw:
                 sig = max(0.6, 0.7 * dot)
                 drawn = cv2.GaussianBlur(drawn, (0, 0), sig) * (2 * np.pi * sig * sig)
         bloom = float(self.spec.get("bloom", 0.8))
-        if bloom > 0:
+        size = float(self.spec.get("bloom_size", 0.012)) * self.W / 4
+        if bloom > 0 and size > 0 and self.W >= 4 and self.H >= 4:
             small = cv2.resize(drawn, (self.W // 4, self.H // 4), interpolation=cv2.INTER_AREA)
-            size = float(self.spec.get("bloom_size", 0.012)) * self.W / 4
             glow = cv2.GaussianBlur(small, (0, 0), size) + 0.5 * cv2.GaussianBlur(small, (0, 0), 3 * size)
             drawn = drawn + bloom * cv2.resize(glow, (self.W, self.H), interpolation=cv2.INTER_LINEAR)
         out = bg + drawn
