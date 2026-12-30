@@ -279,7 +279,9 @@ class GeminiListener(GeminiClient):
             if isinstance(out, dict):
                 heard = out.pop("heard_sound", None) is True
                 said = out.pop("transcript", None)
-                if (heard and (not said or (out.get("narration") or {}).get("lines"))) or not _has_sound(media):
+                narration = out.get("narration")
+                has_lines = isinstance(narration, dict) and narration.get("lines")
+                if (heard and (not said or has_lines)) or not _has_sound(media):
                     return out
             if left:
                 LOG.warning("Gemini left out what it heard; asking again")
