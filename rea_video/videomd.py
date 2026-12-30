@@ -42,7 +42,7 @@ TRANSITION_ID = {"jump": "jump_cut", "fade": "fade_through", "dissolve": "dissol
                  "morph": "x-morph", "match": "x-match"}
 
 # timeline keys, in line order; `~` = inferred by the tools
-KEYS = ("story", "seen", "act", "layers", "camera", "transition", "overlay", "made~", "material~", "remake", "flag")
+KEYS = ("story", "seen", "act", "face", "layers", "camera", "transition", "overlay", "made~", "material~", "remake", "flag")
 
 
 # ------------------------------------------------------------------ helpers ---------------------------------------
@@ -160,9 +160,9 @@ def timeline_line(r: dict, roles: dict, units: dict) -> str:
 def _legend() -> list[str]:
     return [T("每行一个镜头：`#编号 起-止(秒) | 键 值 | …`。键后带 `~` 的是工具推断，不带的是画面里看得到或直接测得的。",
               "One shot per line: `#<n> start-end (s) | key value | …`. A key ending in `~` is the tools' inference; keys without it are visible on screen or measured directly."),
-            T("`story` 在叙事里的作用和讲的点 · `seen` 画面里看到的 · `act` 表演（情绪、强度、表情）· `camera` 运镜 · `overlay` 叠加层 · `made~` 制作方式（推断）· "
+            T("`story` 在叙事里的作用和讲的点 · `seen` 画面里看到的 · `act` 表演（情绪、强度、表情）· `face` 量出来的表情动作 · `camera` 运镜 · `overlay` 叠加层 · `made~` 制作方式（推断）· "
               "`material~` 素材来源（推断）· `remake` 复刻路线 · `flag` 需要复核",
-              "`story` job in the story and the point · `seen` what is on screen · `act` acting (emotion, strength, face) · `camera` camera move · `overlay` overlays · `made~` how it was made (inferred) · "
+              "`story` job in the story and the point · `seen` what is on screen · `act` acting (emotion, strength, face) · `face` measured facial movement · `camera` camera move · `overlay` overlays · `made~` how it was made (inferred) · "
               "`material~` where the material came from (inferred) · `remake` remake route · `flag` needs a second look"),
             T("某一镜的全部细节在 `{d}/shots/编号.md`（如 `{d}/shots/07.md`）。", "Full detail for a shot is in `{d}/shots/<n>.md` (e.g. `{d}/shots/07.md`).", d=DIR)]
 
