@@ -159,11 +159,13 @@ def audio_timeline(audio: dict, sfx: list[dict], cuts: list[float], duration: fl
         lo, hi = min(ec), max(ec)
         pts = [(x0 + i * 0.5 * sx, top + lane_h - 3 - (v - lo) / max(1e-6, hi - lo) * (lane_h - 6)) for i, v in enumerate(ec)]
         d.line(pts, fill=(100, 116, 139), width=1)
-    for a, b in audio.get("voice", {}).get("segments", []):
+    voice = audio.get("voice") if isinstance(audio.get("voice"), dict) else {}
+    music = audio.get("music") if isinstance(audio.get("music"), dict) else {}
+    for a, b in voice.get("segments") or []:
         d.rectangle([x0 + a * sx, top + lane_h + 6, x0 + b * sx, top + 2 * lane_h - 6], fill=(37, 99, 235))
-    for a, b in audio.get("music", {}).get("segments", []):
+    for a, b in music.get("segments") or []:
         d.rectangle([x0 + a * sx, top + 2 * lane_h + 6, x0 + b * sx, top + 3 * lane_h - 6], fill=(16, 185, 129))
-    for bt in audio.get("music", {}).get("beats", [])[:600]:
+    for bt in (music.get("beats") or [])[:600]:
         d.line([(x0 + bt * sx, top + 2 * lane_h + 2), (x0 + bt * sx, top + 2 * lane_h + 6)], fill=(6, 95, 70))
     for e in sfx:
         t = float(e.get("t", 0))
