@@ -102,6 +102,7 @@ def match(out: Path, spec_path: Path, rounds: int = 5) -> list[dict]:
             continue
         bx = _boxes_at(boxes, a, z)
         want = _side(ref, bx)
+        got: dict[str, float] = {}
         for k in range(rounds):
             write_json(spec_path, spec)
             rd = redraw.Redraw(spec_path)
