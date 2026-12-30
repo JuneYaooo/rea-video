@@ -487,7 +487,7 @@ SHOT_PROMPT = """你是视频制作逆向工程专家。判断这个镜头的「
 只是复刻要准备的参考（照样列出，系统会归为「参考素材」）；只有贴进版式里的录屏、截图、照片、视频片段才是真实像素。
 
 注意区分：卡通/3D 风格的 AI 视频（形变、闪烁、不精确）与真正的 3D 渲染（几何稳定、精确）；
-AI 生成的写实视频与实拍（看手、文字、背景细节、物理）；AI 生成的动画风视频（形变、线条游移）与真正的 2D 动画（线条稳定、按帧精确）；
+AI 生成的写实视频与实拍（看手、文字、背景细节、物理）；AI 生成的动画风视频与真正的 2D 动画（线条稳定、按帧精确）；
 AI 仿定格风格（材质在帧间漂移）与真正的定格动画（同一实物、光照不变、只有逐帧位移）；
 影视片段（剪自已有的电影/电视剧/短剧：live_action 只用于视频作者或客户自己拍的画面）与 AI 短剧（脸过于完美且千人一面、手和文字出错、群演和背景稀少、物体形变）；"影视效果""剧情需要"这类免责声明在 AI 短剧解说里也常见，不能单独作为影视片段的证据；
 暗底发光粒子拼成的器官、人体、地球、分子等科普画面是代码渲染（粒子系统），不是 3D 实体模型，也不是 AI 视频或实拍：亮部由成千上万个点或细线组成、没有连续的明暗表面，常配 HUD 式章节牌和引线标注。
@@ -652,14 +652,19 @@ def _sec(v) -> float | None:
     if isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v) if v == v else None
+        try:
+            sec = float(v)
+        except OverflowError:
+            return None
+        return sec if math.isfinite(sec) else None
     if isinstance(v, str):
         try:
             parts = [float(x) for x in v.strip().rstrip("s").split(":")]
         except ValueError:
             return None
         if 1 <= len(parts) <= 3:
-            return sum(x * 60 ** i for i, x in enumerate(reversed(parts)))
+            sec = sum(x * 60 ** i for i, x in enumerate(reversed(parts)))
+            return sec if math.isfinite(sec) else None
     return None
 
 
