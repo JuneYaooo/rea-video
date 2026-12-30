@@ -24,7 +24,7 @@ from .probe import provenance
 from .readings import shot_description, shot_overlay_text  # noqa: F401
 from .motion import element_crops, motion_events, palette, strip_frames
 from .shots import build_track, detect_shots
-from .util import LOG, fmt_time, progress, read_image, read_json, round_floats, write_json
+from .util import LOG, SOURCE_HASH_HEAD_BYTES, fmt_time, progress, read_image, read_json, round_floats, write_json
 from . import aspects
 from .faces import MIN_AREA, shot_faces
 from .visual import LABEL_SHORT, shot_sheet, storyboard
@@ -32,7 +32,7 @@ from .i18n import T, join, semi, set_lang
 from .vlm import make_client, max_tokens_ceiling, SHOT_PROMPT, SILENT_NOTE, SOUND_NOTE, TAKE_NOTE, WHOLE_FRAMES_NOTE, WHOLE_MAX_SHEETS, WHOLE_PROMPT, WHOLE_SOUND_KEYS, normalize_shot_result, normalize_whole, prompt_lang_note, shot_hints, take_results, vlm_note
 
 
-def _source_hashes(path: Path, limit: int = 64 << 20) -> dict[str, str]:
+def _source_hashes(path: Path, limit: int = SOURCE_HASH_HEAD_BYTES) -> dict[str, str]:
     h = hashlib.sha256()
     with path.open("rb") as f:
         h.update(f.read(limit))

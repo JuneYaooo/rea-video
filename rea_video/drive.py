@@ -456,7 +456,7 @@ def control_frame(b: dict, t: float, path: Path, kind: str = "depth",
 
 def drive(out: Path, shots: list[int] | None = None, depth: bool = False, clean: bool = True,
           prefer: float | None = None, max_s: float | None = None) -> dict:
-    b = read_json(out / "breakdown.json")
+    b = read_json(out / "breakdown.json", verify_source=True)
     units = _units(b, shots)
     if not units:
         raise ValueError(T("没有动作驱动单元：先在看图复核里给舞蹈 / 动作镜头填 performance.move 并 apply-review，或用 --shots 指定镜头",

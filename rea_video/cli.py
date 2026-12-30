@@ -171,7 +171,7 @@ def cmd_moments(args) -> int:
     from .pipeline import finalize
 
     out = Path(args.out_dir)
-    b = read_json(out / "breakdown.json")
+    b = read_json(out / "breakdown.json", verify_source=True)
     set_lang(b.get("lang", "zh"))
     if args.redo and (out / "moments").is_dir():
         shutil.rmtree(out / "moments")
@@ -271,6 +271,7 @@ def cmd_review(args) -> int:
     if eyes and eyes["sees"] == "video":
         from .reel import build
 
+        b = read_json(out / "breakdown.json", verify_source=True)
         sp = Path(b["source"]["path"])
         source = out / sp if not sp.is_absolute() and (out / sp).is_file() else sp
         if source.is_file():
@@ -302,7 +303,7 @@ def cmd_apply_review(args) -> int:
     from .review import apply_answers
 
     out = Path(args.out_dir)
-    b = read_json(out / "breakdown.json")
+    b = read_json(out / "breakdown.json", verify_source=True)
     if args.lang:
         b["lang"] = args.lang
     set_lang(b.get("lang", "zh"))
@@ -404,7 +405,7 @@ def cmd_videomd(args) -> int:
         errs = check(root)
         print("\n".join(errs) if errs else T("符合 VIDEO.md 规范", "conforms to the VIDEO.md spec"))
         return 1 if errs else 0
-    b = read_json(root / "breakdown.json")
+    b = read_json(root / "breakdown.json", verify_source=True)
     set_lang(b.get("lang", "zh"))
     print(write(b, root))
     return 0
@@ -465,7 +466,7 @@ def cmd_remake_plan(args) -> int:
     bdir = Path(args.breakdown).parent
     root = _capsule_root(args)
     try:  # the jobs are the remake plan's units as they stand: change the model or the swaps with `rea-video plan`
-        jobs = build_remake_jobs(read_json(Path(args.breakdown)), bdir, capsule_root=root)
+        jobs = build_remake_jobs(read_json(Path(args.breakdown), verify_source=True), bdir, capsule_root=root)
     except ValueError as exc:
         print(f"rea-video: {exc}", file=sys.stderr)
         return 2
@@ -600,8 +601,12 @@ def cmd_tiles(args) -> int:
         raise SystemExit(U("rea-video: --every 必须大于 0（两次抽帧的间隔秒数）", "rea-video: --every must be greater than 0 (seconds between frames)"))
     if Path(args.video).is_dir() and (Path(args.video) / "breakdown.json").is_file():
         pkg_dir = Path(args.video)
-        sp = Path(read_json(pkg_dir / "breakdown.json")["source"]["path"])
-        args.video = str(pkg_dir / sp if not sp.is_absolute() and (pkg_dir / sp).is_file() else sp)  # a package: its source video
+        sp = Path(read_json(pkg_dir / "breakdown.json", verify_source=True)["source"]["path"])
+        source = pkg_dir / sp if not sp.is_absolute() and (pkg_dir / sp).is_file() else sp
+        if not source.is_file():
+            raise SystemExit(U(f"找不到原片：把原片放回 {pkg_dir} 或在 breakdown.json 中设置 source.path",
+                               f"source video missing: place the original in {pkg_dir} or set source.path in breakdown.json"))
+        args.video = str(source)
     if not math.isfinite(args.start):
         raise SystemExit(U("rea-video: --start 必须为有限数字", "rea-video: --start must be finite"))
     if args.start < 0:
@@ -675,7 +680,7 @@ def cmd_face_clip(args) -> int:
     out = Path(args.out_dir)
     if not (out / "breakdown.json").is_file():
         raise SystemExit(U(f"rea-video: {out} 下没有 breakdown.json，先运行 decompose", f"rea-video: no breakdown.json in {out}, run decompose first"))
-    b = read_json(out / "breakdown.json")
+    b = read_json(out / "breakdown.json", verify_source=True)
     sp = Path(b["source"]["path"])
     source = out / sp if not sp.is_absolute() and (out / sp).is_file() else sp
     rec = next((r for r in b["shots"] if args.shot in (r["id"], str(r["index"]))), None)
@@ -906,7 +911,7 @@ def cmd_correct(args) -> int:
     from .pipeline import finalize
 
     out = Path(args.out_dir)
-    b = read_json(out / "breakdown.json")
+    b = read_json(out / "breakdown.json", verify_source=True)
     set_lang(b.get("lang", "zh"))
     real = None if args.real is None else args.real == "yes"
     try:
@@ -991,7 +996,7 @@ def cmd_plan(args) -> int:
         return 2
     intent["model"] = m["id"]
     save_intent(out, intent)
-    b = read_json(out / "breakdown.json")
+    b = read_json(out / "breakdown.json", verify_source=True)
     set_lang(b.get("lang", "zh"))
     b = finalize(b, out, engine=m["id"])
     plan = b.get("production_plan") or {}

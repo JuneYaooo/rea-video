@@ -321,7 +321,8 @@ def _card(b: dict, *, scenes: int = 0, transcript: str | None = None) -> dict:
     if any(r["base"]["decided_by"] == "user" for r in b["shots"]):
         readers.append("human")
     source = {"file": src["filename"]}
-    digest = _sha256(src.get("path"))
+    digest = None if src.get("_source_override") else src.get("sha256")
+    digest = digest or _sha256(src.get("path"))
     if digest:
         source["sha256"] = digest
     source.update({"duration": src["duration"], "size": f"{src['width']}x{src['height']}", "fps": src["fps"], "aspect": src["aspect_ratio"]})

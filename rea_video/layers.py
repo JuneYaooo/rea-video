@@ -290,7 +290,7 @@ def scene_frames(out: Path, every: float = 0.25, n_points: int = 4000, all_shots
     breakdown (all shots with all_shots). Frames are measured as they are decoded, so memory does not grow with
     shot length."""
     out = Path(out)
-    b = breakdown if breakdown is not None else read_json(out / "breakdown.json")
+    b = breakdown if breakdown is not None else read_json(out / "breakdown.json", verify_source=True)
     video = (b.get("source") or {}).get("path")
     if not video or not Path(video).exists():
         raise FileNotFoundError(T("找不到原视频 {p}（breakdown.json 的 source.path）", "source video not found: {p} (source.path in breakdown.json)", p=video))
