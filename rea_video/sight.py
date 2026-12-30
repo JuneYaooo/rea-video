@@ -74,7 +74,7 @@ def score(answer: dict, letters: str = LETTERS) -> dict:
             right, at = right + 1, k + 1
     if len(said) > 2 * right:
         right = 0
-    beeps = re.search(r"\d+", str(answer.get("beeps") or 0))
+    beeps = re.search(r"-?\d+", str(answer.get("beeps") or 0))
     return {"fps": round(right / SECONDS, 2), "hears": bool(beeps) and int(beeps.group()) > 0}
 
 
@@ -124,7 +124,8 @@ def agent_says(by: str, sees: str, letters: str = "", beeps: int = 0) -> dict:
     """Keep what the agent said it can open, or what the test showed when it says video. Raises LookupError without a test."""
     row = {"sees": sees, "fps": 0.0, "hears": False}
     if sees == "video":
-        shown = (_kept().get(f"test: {by}") or {}).get("letters")
+        entry = _kept().get(f"test: {by}")
+        shown = entry.get("letters") if isinstance(entry, dict) else None
         if not shown:
             raise LookupError(by)
         got = score({"letters": letters, "beeps": beeps}, shown)
