@@ -4,6 +4,7 @@ Folded sections are opened for print, so the PDF carries everything the HTML has
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -31,6 +32,17 @@ def find_browser() -> str | None:
     return None
 
 
+def _open_folds(html: str) -> str:
+    """Add `open` to every <details> tag, including ones with attributes like <details class="ref">,
+    without duplicating an existing open attribute."""
+    def repl(m: re.Match) -> str:
+        tag = m.group(0)
+        attrs = tag[len("<details"):-1]
+        return tag if re.search(r"(?:^|\s)open(?:\s*=|\s|$)", attrs) else f"{tag[:-1]} open>"
+
+    return re.sub(r"<details\b[^>]*>", repl, html)
+
+
 def write_pdf(out: Path, browser: str | None = None, timeout: int = 120) -> Path:
     """Print out/report.html to out/report.pdf. Raises RuntimeError when no browser is found or printing fails."""
     out = Path(out).resolve()
@@ -42,7 +54,7 @@ def write_pdf(out: Path, browser: str | None = None, timeout: int = 120) -> Path
         raise RuntimeError("no Chrome / Chromium / Edge found: install one, or point REA_CHROME at its executable")
     # a print copy beside the original (so relative image paths still resolve) with every fold opened
     tmp = out / ".report_print.html"
-    tmp.write_text(src.read_text(encoding="utf-8").replace("<details>", "<details open>"), encoding="utf-8")
+    tmp.write_text(_open_folds(src.read_text(encoding="utf-8")), encoding="utf-8")
     pdf = out / "report.pdf"
     try:
         r = subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
