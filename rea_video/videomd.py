@@ -417,16 +417,23 @@ def _transcript(b: dict) -> str:
 
 
 def _sha256(path) -> str | None:
-    """sha256 of the whole source file, when it is still where the breakdown found it."""
+    """sha256 of the whole source file, when it can still be read at its recorded path."""
     import hashlib
 
-    if not path or not Path(path).is_file():
+    if not path:
         return None
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    try:
+        if not Path(path).is_file():
+            return None
+        h = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        # Exporting an existing breakdown does not need access to its original media.
+        # Do not publish a digest of a partial read.
+        return None
 
 
 def _next_steps(b: dict) -> list[str]:
