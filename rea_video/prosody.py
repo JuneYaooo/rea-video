@@ -74,7 +74,8 @@ def measure(x: np.ndarray | None, sr: int, lines: list[dict], pitch: bool = True
     prev_end = None
     for ln in lines:
         a, z = ln.get("start"), ln.get("end")
-        if (not isinstance(a, (int, float)) or not isinstance(z, (int, float))
+        if (not isinstance(a, (int, float)) or isinstance(a, bool)
+                or not isinstance(z, (int, float)) or isinstance(z, bool)
                 or not math.isfinite(a) or not math.isfinite(z) or z <= a):
             out.append({})
             continue
@@ -91,7 +92,7 @@ def measure(x: np.ndarray | None, sr: int, lines: list[dict], pitch: bool = True
         if gap >= PAUSE_S:
             m["pause_before"] = round(gap, 1)
         if pitch and x is not None:
-            f0, db = _frames(x[int(a * sr):int(z * sr)], sr)
+            f0, db = _frames(x[max(0, int(a * sr)):max(0, int(z * sr))], sr)
             voiced = f0[f0 > 0]
             if len(voiced) >= 8:
                 p10, p50, p90 = np.percentile(voiced, [10, 50, 90])
@@ -134,6 +135,8 @@ def describe(m: dict | None, emotion: str = "", pause: bool = True) -> str:
     bits = []
     if m.get("rate"):
         u = m.get("unit", "zh")
+        if u not in FAST:
+            u = "zh"
         speed = (T("快", "fast") if m["rate"] > FAST[u] else T("慢", "slow") if m["rate"] < SLOW[u] else T("正常", "normal"))
         bits.append(T("语速{s}（{r} 字/秒）", "rate {s} ({r} chars/s)", s=speed, r=m["rate"]) if u == "zh"
                     else T("语速{s}（{r} 词/秒）", "rate {s} ({r} words/s)", s=speed, r=m["rate"]))
