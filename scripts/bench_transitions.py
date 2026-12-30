@@ -235,7 +235,10 @@ def main() -> None:
     print(f"{'family':10} {'cases':>5} {'found':>6} {'typed':>6}")
     for fam, rs in by.items():
         print(f"{fam:10} {len(rs):5d} {sum(r['detected'] for r in rs) / len(rs):6.2f} {sum(r['typed'] for r in rs) / len(rs):6.2f}")
-    print(f"{'all':10} {len(rows):5d} {sum(r['detected'] for r in rows) / len(rows):6.2f} {sum(r['typed'] for r in rows) / len(rows):6.2f}")
+    if rows:
+        print(f"{'all':10} {len(rows):5d} {sum(r['detected'] for r in rows) / len(rows):6.2f} {sum(r['typed'] for r in rows) / len(rows):6.2f}")
+    else:
+        print(f"{'all':10} {0:5d} {0.0:6.2f} {0.0:6.2f}")
     bad = defaultdict(list)
     for r in rows:
         if not r["typed"]:
