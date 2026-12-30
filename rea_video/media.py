@@ -351,13 +351,23 @@ def extract_frames(path: str | Path, picks: list[tuple[int, str | Path]], width:
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(path), "-map", "0:V:0", "-vf", vf, *passthrough_args(), "-q:v", "2", str(tmp / "f_%06d.jpg")]
         _run_ffmpeg(cmd, f"{len(order)} frames")
         got = sorted(tmp.glob("f_*.jpg"))
+        tail: Path | None = None
         written = []
         for k, n in enumerate(order):
+            # select emits matching frames in ascending n order, so the first len(got)
+            # requested indices were the ones actually found; any remaining indices are
+            # past the last decoded frame. Match extract_frame's last-frame fallback rather
+            # than copying the last selected (possibly mid-video) frame.
+            if k < len(got):
+                src = got[k]
+            else:
+                if tail is None:
+                    tail = tmp / "tail.jpg"
+                    # Seek past any real timestamp so extract_frame's tail fallback runs (independent of metadata duration).
+                    extract_frame(path, 1e9, tail, width=width)
+                src = tail
             for out in by_frame[n]:
                 out.parent.mkdir(parents=True, exist_ok=True)
-                src = got[min(k, len(got) - 1)] if got else None
-                if src is None:
-                    continue
                 shutil.copyfile(src, out)
                 written.append(out)
         return written
