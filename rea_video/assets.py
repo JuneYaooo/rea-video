@@ -126,6 +126,8 @@ def _nms(rects, thr: float = 0.5):
 
 def _photo_regions(cls: dict, frame_shape) -> list[tuple[int, int, int, int]]:
     photo = cls["photo"].astype(np.uint8)
+    if photo.size == 0:
+        return []
     photo = cv2.morphologyEx(photo, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
     n, _lab, stats, _ = cv2.connectedComponentsWithStats(photo, connectivity=8)
     bh, bw = cls["shape"]
@@ -143,6 +145,8 @@ def detect_embedded(frames: list[np.ndarray], ocr_items: list[dict] | None = Non
         return []
     mid = frames[len(frames) // 2]
     h, w = mid.shape[:2]
+    if h < BLOCK or w < BLOCK:
+        return []
     cls = block_classes(mid)
     cands = _nms(_rects(mid) + _light_panels(mid) + _photo_regions(cls, mid.shape))
     grays = np.stack([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY).astype(np.float32) for f in frames]) if len(frames) > 2 else None
