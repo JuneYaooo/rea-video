@@ -91,7 +91,7 @@ def region_from_box(box: list[float], landmarks: list | None, w: int, h: int) ->
     """The same from a detected face (shares of the frame), tilted by its two eyes."""
     x, y, bw, bh = box[0] * w, box[1] * h, box[2] * w, box[3] * h
     a = 0.0
-    if landmarks:
+    if landmarks and len(landmarks) >= 2:
         (ax, ay), (bx, by) = sorted(landmarks[:2])
         a = math.atan2((by - ay) * h, (bx - ax) * w)
     return x + bw / 2, y + bh / 2, max(bw, bh) * ROOM, a
@@ -107,6 +107,8 @@ def _box(p: np.ndarray, a: float) -> tuple[float, float, float, float]:
 
 def _back(where: tuple[float, float, float, float], out: int) -> np.ndarray:
     """From a square picture of the face, out x out, to the frame."""
+    if out <= 0:
+        raise ValueError(f"out must be positive, got {out}")
     cx, cy, side, a = where
     k, c, s = side / out, math.cos(a), math.sin(a)
     return np.array([[k * c, -k * s, cx - (k * c - k * s) * out / 2], [k * s, k * c, cy - (k * s + k * c) * out / 2]])
