@@ -7,6 +7,8 @@ the per-shot references and a "no cast available" note instead of an empty secti
 """
 from __future__ import annotations
 
+import math
+
 from .classify import LABEL_ZH
 from .i18n import LangDict, T, join, semi
 from .util import as_rows
@@ -20,6 +22,8 @@ _MAX = 12
 def _shots(v) -> list[int]:
     out: list[int] = []
     for x in v if isinstance(v, list) else []:
+        if isinstance(x, bool):
+            continue
         try:
             i = int(x)
         except (TypeError, ValueError):
@@ -31,7 +35,11 @@ def _shots(v) -> list[int]:
 
 def _s(d: dict, k: str, n: int = 200) -> str:
     v = d.get(k)
-    return str(v).strip()[:n] if isinstance(v, (str, int, float)) and str(v).strip() else ""
+    return str(v).strip()[:n] if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v).strip() else ""
+
+
+def _finite_num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def clean_cast(raw) -> dict:
@@ -111,13 +119,14 @@ def script(b: dict) -> list[dict]:
 
     heard = [ln for ln in ((b.get("speech") or {}).get("lines") or []) if isinstance(ln, dict)]
     rows = []
-    for ln in ((w.get("narration") or {}).get("lines") or []):
+    narration = w.get("narration")
+    for ln in (narration.get("lines") or []) if isinstance(narration, dict) else []:
         if isinstance(ln, dict) and _s(ln, "text"):
             rows.append({"start": ln.get("start"), "end": ln.get("end"), "speaker": _s(ln, "speaker", 20), "text": _s(ln, "text", 200)})
             how = _with_measured(_s(ln, "delivery", 60) or delivery_at(b, ln.get("start"), ln.get("end")), _heard_at(heard, ln), pause=False)
             if how:
                 rows[-1]["delivery"] = how
-            if turns and isinstance(ln.get("start"), (int, float)) and isinstance(ln.get("end"), (int, float)):
+            if turns and _finite_num(ln.get("start")) and _finite_num(ln.get("end")):
                 from .speakers import speaker_at
 
                 voice = speaker_at(turns, float(ln["start"]), float(ln["end"]))
@@ -143,11 +152,11 @@ def script(b: dict) -> list[dict]:
 def _heard_at(heard: list[dict], ln: dict) -> dict:
     """The transcribed line that overlaps this line most (the reader's timings are rough), or {}."""
     a, z = ln.get("start"), ln.get("end")
-    if not isinstance(a, (int, float)) or not isinstance(z, (int, float)):
+    if not _finite_num(a) or not _finite_num(z):
         return {}
     best, got = 0.0, {}
     for h in heard:
-        if isinstance(h.get("start"), (int, float)) and isinstance(h.get("end"), (int, float)):
+        if _finite_num(h.get("start")) and _finite_num(h.get("end")):
             o = min(z, h["end"]) - max(a, h["start"])
             if o > best and o >= 0.5 * (z - a):
                 best, got = o, h
