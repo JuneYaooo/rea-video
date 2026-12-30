@@ -43,16 +43,18 @@ def main_turns(voice_wav: Path) -> list[tuple[float, float]]:
 
 
 def score(truth: list[tuple[float, float, int]], found: list[dict], step: float = 0.02) -> dict:
+    if step <= 0:
+        raise ValueError(f"step must be positive, got {step}")
     end = max([b for _, b, _ in truth] + [t["end"] for t in found] + [0.0])
     n = int(end / step) + 1
     names = sorted({t["speaker"] for t in found})
-    k_true = max(s for _, _, s in truth) + 1
+    k_true = max((s for _, _, s in truth), default=-1) + 1
     T = np.zeros((k_true, n), bool)
     F = np.zeros((max(1, len(names)), n), bool)
     for a, b, s in truth:
-        T[s, int(a / step):int(b / step)] = True
+        T[s, max(0, int(a / step)):max(0, int(b / step))] = True
     for t in found:
-        F[names.index(t["speaker"]), int(t["start"] / step):int(t["end"] / step)] = True
+        F[names.index(t["speaker"]), max(0, int(t["start"] / step)):max(0, int(t["end"] / step))] = True
     solo = T.sum(0) == 1  # scored where exactly one person speaks
     best = 0
     for perm in itertools.permutations(range(max(k_true, len(F))), k_true):
