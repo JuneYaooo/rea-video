@@ -60,6 +60,9 @@ def measure_frames(frames: list) -> dict:
 def words(m: dict) -> dict:
     if not m:
         return {}
+    req = ("sat", "contrast", "black", "shadow_b", "highlight_b", "mean_b", "mean_l")
+    if any(not isinstance(m.get(k), (int, float)) or isinstance(m.get(k), bool) for k in req):
+        return {}
     sat, con, black = m["sat"], m["contrast"], m["black"]
     sat_w = (T("接近黑白", "near monochrome") if sat < 0.06 else T("低饱和", "low saturation") if sat < 0.2
              else T("高饱和", "high saturation") if sat > 0.45 else T("饱和度正常", "normal saturation"))
@@ -110,6 +113,8 @@ class Grade(Aspect):
         ms = [(r["aspects"][self.key]["measured"], r["duration"]) for r in main]
         med = {k: weighted_median([(m.get(k), w) for m, w in ms]) for k in MEASURES}
         w = words(med)
+        if not w:
+            return {}
         lines = [T("调色：{l}", "Grade: {l}", l=w["look"]) + semi() + join((w["saturation"], w["contrast"], w["black"], T("整体{t}", "overall {t}", t=w["tone"])))]
         return {"result": {"look": w["look"].split("（")[0].split(" (")[0]}, "measured": {k: round(v, 3) for k, v in med.items() if v is not None},
                 "words": w, "lines": lines, "fields": field_table(self, main, b, {"color_grade": w["look"]})}
