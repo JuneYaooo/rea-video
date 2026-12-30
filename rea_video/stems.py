@@ -228,13 +228,13 @@ def cut_sfx(src: str | Path, sfx: list[dict], out_dir: str | Path, limit: int = 
         e.pop("clip", None)
     if not sfx or not Path(src).is_file():
         return 0
-    picks = [(k, sfx[g["rep"]]) for k, g in enumerate(groups, 1)] if groups is not None else list(enumerate(sfx[:limit], 1))
+    picks = [(k, sfx[g["rep"]]) for k, g in enumerate(groups, 1) if 0 <= g["rep"] < len(sfx)] if groups is not None else list(enumerate(sfx[:limit], 1))
     if not picks:
         return 0
     d.mkdir(parents=True, exist_ok=True)
     n = 0
     for i, e in picks[:limit]:
-        t = float(e.get("t", 0.0))
+        t = float(e.get("t") or 0.0)
         a = max(0.0, t - 0.12)  # a little lead-in so the attack is heard
         dur = min(max(float(e.get("dur") or 0.0), 0.3) + 0.35, 1.5)
         f = d / f"sfx_{i:02d}.wav"
@@ -245,9 +245,12 @@ def cut_sfx(src: str | Path, sfx: list[dict], out_dir: str | Path, limit: int = 
             e["clip"] = f"{SFX_DIR}/{f.name}"
             n += 1
     for g in groups or []:  # one clip per distinct sound, shared by every time it is used
-        clip = sfx[g["rep"]].get("clip")
+        rep = g["rep"]
+        if not (0 <= rep < len(sfx)):
+            continue
+        clip = sfx[rep].get("clip")
         g["clip"] = clip
         for i in g.get("members") or [j for j, e in enumerate(sfx) if e.get("group") == g["id"]]:
-            if clip:
+            if clip and 0 <= i < len(sfx):
                 sfx[i]["clip"] = clip
     return n
