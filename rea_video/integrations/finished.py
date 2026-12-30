@@ -55,7 +55,12 @@ def results_of(jobs_path: Path) -> dict:
 
 def _has_video(entry: Any) -> bool:
     video = entry.get("video") if isinstance(entry, dict) else None
-    return bool(video) and Path(str(video)).is_file()
+    if not video:
+        return False
+    try:
+        return Path(str(video)).is_file()
+    except (OSError, ValueError):
+        return False
 
 
 def finished(jobs: list[dict], jobs_path: Path) -> set[str]:
