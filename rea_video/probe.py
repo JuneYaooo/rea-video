@@ -115,7 +115,9 @@ def parse_aigc(value: str) -> dict | None:
     try:
         data = json.loads(value)
     except (ValueError, TypeError):
-        m = re.search(r"\{.*\}", value or "")
+        if not isinstance(value, str):
+            return None
+        m = re.search(r"\{.*\}", value)
         if not m:
             return None
         try:
