@@ -106,7 +106,7 @@ class CodexClient:
                 for key in ("_tokens", "_usage"):  # both answers were paid for
                     if key in out or key in second:
                         a, b = out.get(key) or {}, second.get(key) or {}
-                        second[key] = {k: a.get(k, 0) + b.get(k, 0) for k in {**a, **b}}
+                        second[key] = {k: (a.get(k) or 0) + (b.get(k) or 0) for k in {**a, **b}}
                 out, deaf = second, second.get("heard_sound") is not True
             except CodexError as exc:
                 LOG.warning("codex did not hear the sound, and asking again failed: %s", str(exc)[:200])
