@@ -14,8 +14,10 @@ import numpy as np
 
 
 def salient_box(bgr: np.ndarray) -> list[float] | None:
+    if bgr is None or bgr.size == 0:
+        return None
     h, w = bgr.shape[:2]
-    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    gray = (bgr if bgr.ndim == 2 else cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)).astype(np.float32)
     energy = np.abs(cv2.Laplacian(gray, cv2.CV_32F))
     energy = cv2.GaussianBlur(energy, (0, 0), max(w, h) / 30)
     if float(energy.max()) <= 1e-3:
