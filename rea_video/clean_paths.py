@@ -72,6 +72,8 @@ def _split_cmd(cmd: str) -> list[str]:
 
 def _command(cmd: str) -> str:
     """A `rea-video tiles` command that runs from the package root."""
+    if not isinstance(cmd, str):
+        return cmd
     try:
         t = _split_cmd(cmd)
     except ValueError:
@@ -161,7 +163,7 @@ def clean_package(root: Path, apply: bool = False) -> dict:
             continue
         text = f.read_text(encoding="utf-8")
         data = json.loads(text)
-        if not has_local_path(data):
+        if not isinstance(data, dict) or not has_local_path(data):
             continue
         res["cleaned"].append(rel)
         if apply:
