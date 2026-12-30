@@ -9,6 +9,8 @@ to shots by time). The agent's answer wins where both exist.
 """
 from __future__ import annotations
 
+import math
+
 from .i18n import LangDict
 
 ROLE_ZH = LangDict({"hook": "抓注意", "context": "交代背景", "info": "补信息", "proof": "给证据", "turn": "转折",
@@ -48,9 +50,14 @@ def clean(v) -> dict | None:
 def _from_whole(b: dict, start: float, end: float) -> dict | None:
     best, best_ov = None, 0.0
     for seg in (b.get("whole_video_vlm") or {}).get("segments") or []:
-        if not isinstance(seg, dict) or not isinstance(seg.get("start"), (int, float)) or not isinstance(seg.get("end"), (int, float)):
+        if not isinstance(seg, dict):
             continue
-        ov = min(end, seg["end"]) - max(start, seg["start"])
+        s, e = seg.get("start"), seg.get("end")
+        if (isinstance(s, bool) or isinstance(e, bool)
+                or not isinstance(s, (int, float)) or not isinstance(e, (int, float))
+                or not (math.isfinite(s) and math.isfinite(e))):
+            continue
+        ov = min(end, e) - max(start, s)
         if ov > best_ov:
             best, best_ov = seg, ov
     return clean({"role": best.get("role"), "point": best.get("beat")}) if best else None
