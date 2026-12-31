@@ -192,7 +192,8 @@ def parse_only(text: str) -> tuple[set[int], set[str]]:
 def picked(job: dict, only: set[int], only_units: set[str]) -> bool:
     if not (only or only_units):
         return True
-    return job.get("unit") in only_units or bool(only & set(job.get("shots") or [job["shot"]]))
+    shots = job.get("shots") or ([job["shot"]] if job.get("shot") is not None else [])
+    return job.get("unit") in only_units or bool(only & set(shots))
 
 
 def main() -> None:
