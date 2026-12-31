@@ -39,11 +39,11 @@ def line(face: dict, start: float, limit: int = 8) -> str:
     """One face in one line, seconds from the shot's start. "" when nothing stood out or the face could not be read."""
     if not face.get("readable"):
         return ""
-    ev = face["events"]
+    ev = face.get("events") or []
     if len(ev) > limit:
         ev = sorted(sorted(ev, key=lambda e: -e["times"] - (0.5 if e["quick"] else 0))[:limit], key=lambda e: e["start"])
-    bits = [HELD[h] for h in face.get("held", [])]
-    bits += [f"{e['start'] - start:.1f}-{e['end'] - start:.1f}s {WORDS[e['what']]}" + (T("（一闪而过）", " (brief)") if e["quick"] else "") for e in ev]
+    bits = [HELD.get(h, h) for h in face.get("held") or []]
+    bits += [f"{e['start'] - start:.1f}-{e['end'] - start:.1f}s {WORDS.get(e['what'], e['what'])}" + (T("（一闪而过）", " (brief)") if e["quick"] else "") for e in ev]
     return T("；", "; ").join(bits)
 
 
