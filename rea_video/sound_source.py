@@ -166,7 +166,7 @@ def classify_sound_sources(b: dict, meta: dict | None = None) -> dict:
                         s={'ai_generated': T('AI 生成', 'AI-generated'), 'popular_song': T('知名歌曲', 'well-known song'), 'stock_library': T('曲库配乐', 'stock library music')}[sg]))
         mt = (meta.get("music") or {}) if isinstance(meta.get("music"), dict) else {}
         if mt_title(meta):
-            original = bool(mt.get("is_original")) or any(k in str(mt.get("title")) for k in ("原声", "original sound"))
+            original = bool(mt.get("is_original")) or any(k in str(mt.get("title")).lower() for k in ("原声", "original sound"))
             if original:
                 p["ai_generated"] += 0.3 if (is_mv or ctx["music_mv_maybe"]) else 0.0
                 ev.append(T("平台音乐信息是作者原声「{t}」：不是平台曲库里的现成歌曲", "Platform music tag is the creator's original sound \"{t}\": not a track from the platform library", t=mt.get('title')))
