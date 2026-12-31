@@ -104,7 +104,9 @@ class AgyClient:
                     envelope = json.loads(run.stdout.strip().splitlines()[-1]) if run.stdout.strip() else {}
                 except ValueError:
                     envelope = {}
-                text = str(envelope.get("response") or "") if isinstance(envelope, dict) else ""
+                if not isinstance(envelope, dict):
+                    envelope = {}
+                text = str(envelope.get("response") or "")
                 if run.returncode != 0 or envelope.get("status") not in (None, "SUCCESS"):
                     said = (run.stderr or run.stdout or f"exit {run.returncode}").strip()
                     if re.search(r"not eligible|accounts\.google\.com|sign(?:ing)?[ -]?in|log ?in|authenticat", said, re.I):
