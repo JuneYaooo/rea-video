@@ -330,9 +330,10 @@ def facts(feats: dict) -> dict:
     traj = TRAJ.get(move) if move else None
     if traj == "static" and feats.get("camera") == "handheld_like":
         traj = "handheld"
-    zoom = math.prod(s.get("scale", 1.0) for s in path["segments"])
+    segs = path.get("segments") or []
+    zoom = math.prod(s.get("scale", 1.0) for s in segs)
     return {"camera_traj": traj, "net_zoom_pct": round(100 * (zoom - 1), 1),
-            "camera_path": path_line(path, path["segments"][0]["start"])}
+            "camera_path": path_line(path, segs[0]["start"]) if segs else ""}
 
 
 def brief(feats: dict) -> str:
