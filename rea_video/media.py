@@ -61,12 +61,16 @@ def duration_s(path: str | Path) -> float:
         data = json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8").stdout or "{}")
     except (subprocess.CalledProcessError, OSError, ValueError):
         return 0.0
-    for v in (data.get("format", {}).get("duration"), *(s.get("duration") for s in data.get("streams") or [])):
+    if not isinstance(data, dict):
+        return 0.0
+    fmt = data.get("format") if isinstance(data.get("format"), dict) else {}
+    streams = [s for s in (data.get("streams") or []) if isinstance(s, dict)]
+    for v in (fmt.get("duration"), *(s.get("duration") for s in streams)):
         try:
             d = float(v)
         except (TypeError, ValueError):
             continue
-        if d > 0:
+        if math.isfinite(d) and d > 0:
             return d
     return 0.0
 
