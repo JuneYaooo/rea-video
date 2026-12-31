@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -283,7 +284,8 @@ def as_rows(value) -> list:
 
 def fmt_time(seconds: float) -> str:
     """MM:SS.mmm. Rounds to milliseconds before splitting off the minutes, so 59.9996 is 01:00.000, not 00:60.000."""
-    ms = round(max(0.0, float(seconds)) * 1000)
+    val = float(seconds)
+    ms = round(max(0.0, val) * 1000) if math.isfinite(val) else 0
     m, ms = divmod(ms, 60_000)
     return f"{m:02d}:{ms / 1000:06.3f}"
 
