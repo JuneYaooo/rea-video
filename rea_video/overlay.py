@@ -34,11 +34,17 @@ _REC_MODELS = {
     "ko": ("korean_PP-OCRv5_rec_mobile.onnx",
            "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/korean_PP-OCRv5_rec_mobile.onnx",
            "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b"),
+    # Spanish: the Latin-script recognizer. The one bundled with rapidocr-onnxruntime (Python <= 3.12) has no
+    # ñ, Á, Í, Ú, ¿ or ¡ in its character list, so it cannot write "año"; rapidocr 3 bundles one that lacks only ¡
+    "es": ("latin_PP-OCRv5_rec_mobile.onnx",
+           "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/latin_PP-OCRv5_rec_mobile.onnx",
+           "b20bd37c168a570f583afbc8cd7925603890efbcdc000a59e22c269d160b5f5a"),
 }
 # Languages read without the text-direction classifier. The bundled classifier flips many Hangul line crops
 # by 180 degrees, and the recognizer then reads the upside-down line as noise ("단 3분 만에 완성되는 초간단
-# 레시피" -> "피 극궁어") or drops it under the score floor. Subtitles and captions are upright anyway.
-_NO_ANGLE_CLS = {"ko"}
+# 레시피" -> "피 극궁어") or drops it under the score floor. It does the same to some Spanish lines ("El año
+# pasado no dormía bien" -> "ua!q ejurop ou opesed oye"). Subtitles and captions are upright anyway.
+_NO_ANGLE_CLS = {"ko", "es"}
 _OCR: dict = {}  # language -> RapidOCR instance, or None when it could not be loaded
 
 
