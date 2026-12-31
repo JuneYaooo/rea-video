@@ -19,7 +19,7 @@ from pathlib import Path
 
 from .classify import LABEL_ZH, LABELS, top
 from .i18n import T, U, semi
-from .util import ASR_LANGS, OCR_LANGS
+from .util import ASR_LANGS, OCR_LANGS, read_json
 
 PREF_KEYS = {
     "engine": "复刻计划默认的视频引擎（decompose / remake-plan 的 --engine）",
@@ -56,9 +56,10 @@ def home() -> Path:
 
 def load_prefs() -> dict:
     try:
-        return json.loads((home() / "prefs.json").read_text(encoding="utf-8"))
+        data = read_json(home() / "prefs.json")
     except (OSError, ValueError):
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _save_prefs(prefs: dict) -> None:
@@ -129,9 +130,11 @@ def load_corrections() -> list[dict]:
     out = []
     for line in p.read_text(encoding="utf-8").splitlines():
         try:
-            out.append(json.loads(line))
+            obj = json.loads(line)
         except ValueError:
             continue
+        if isinstance(obj, dict):
+            out.append(obj)
     return out
 
 
@@ -150,6 +153,8 @@ def _select(breakdown: dict, shots: str | None, start: float | None, end: float 
     want = set()
     for tok in shots.split(","):
         tok = tok.strip()
+        if not tok:
+            continue
         want.add(tok if tok.startswith("shot_") else f"shot_{int(tok):03d}")
     return [r for r in recs if r["id"] in want]
 
