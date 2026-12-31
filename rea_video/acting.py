@@ -39,11 +39,11 @@ def line(face: dict, start: float, limit: int = 8) -> str:
     """One face in one line, seconds from the shot's start. "" when nothing stood out or the face could not be read."""
     if not face.get("readable"):
         return ""
-    ev = face["events"]
+    ev = face.get("events") or []
     if len(ev) > limit:
         ev = sorted(sorted(ev, key=lambda e: -e["times"] - (0.5 if e["quick"] else 0))[:limit], key=lambda e: e["start"])
-    bits = [HELD[h] for h in face.get("held", [])]
-    bits += [f"{e['start'] - start:.1f}-{e['end'] - start:.1f}s {WORDS[e['what']]}" + (T("（一闪而过）", " (brief)") if e["quick"] else "") for e in ev]
+    bits = [HELD.get(h, h) for h in face.get("held") or []]
+    bits += [f"{e['start'] - start:.1f}-{e['end'] - start:.1f}s {WORDS.get(e['what'], e['what'])}" + (T("（一闪而过）", " (brief)") if e["quick"] else "") for e in ev]
     return T("；", "; ").join(bits)
 
 
@@ -120,7 +120,7 @@ def clip(video: Path, rec: dict, out: Path, slow: int = SLOW_FEW) -> Path:
         x, y, w, h = f["box"]
         part = out.with_name(f"{out.stem}.part.mp4")  # a clip cut short by an error is not taken for a finished one next time
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{rec['start']:.3f}", "-t", f"{min(rec['end'] - rec['start'], 12.0):.3f}",
-                        "-i", str(video), "-an", "-vf",
+                        "-i", str(video), "-map", "0:V:0", "-an", "-vf",
                         f"crop=trunc(iw*{w}/2)*2:trunc(ih*{h}/2)*2:trunc(iw*{x}):trunc(ih*{y}),setpts={slow}*PTS,scale=-2:'min(480,2*ih)'",
                         "-c:v", "libx264", "-crf", "20", "-preset", "fast", "-pix_fmt", "yuv420p", str(part)], check=True, capture_output=True)
         part.replace(out)
