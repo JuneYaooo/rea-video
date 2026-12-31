@@ -106,8 +106,12 @@ def _raw_turns(x: np.ndarray, seg: Path, emb: Path, threads: int) -> list[tuple[
 
 def _pieces(raw: list[tuple[float, float]], piece_s: float) -> list[tuple[float, float, int]]:
     """Cut every turn into equal pieces of about piece_s: (start, end, index of the turn)."""
+    if not (piece_s > 0):
+        return []
     out = []
     for i, (a, b) in enumerate(raw):
+        if not (b > a):
+            continue
         n = max(1, int(round((b - a) / piece_s)))
         step = (b - a) / n
         out += [(a + k * step, a + (k + 1) * step, i) for k in range(n)]
