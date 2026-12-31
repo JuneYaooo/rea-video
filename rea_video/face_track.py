@@ -176,7 +176,7 @@ def summarize(track: dict, fps: float) -> dict | None:
     """One face's movements in the shot, or None when it was seen too briefly. ``readable`` false = too small, too far
     turned or too few frames a second for anything but head movement."""
     t, v, pose_ = np.array(track["t"]), np.array(track["v"]), np.array(track["pose"])
-    if len(t) < max(6, 0.3 * fps):
+    if not math.isfinite(fps) or fps <= 0 or len(t) < max(6, 0.3 * fps):
         return None
     size = float(np.median(track["size"]))
     facing = (np.abs(pose_[:, 0]) < TURNED) & (np.abs(pose_[:, 1]) < TURNED)
