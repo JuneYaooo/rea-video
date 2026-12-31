@@ -58,9 +58,15 @@ FREE_TEXT_KEYS = {"title", "description", "comment", "synopsis", "summary", "lyr
 
 def _flatten_tags(raw: dict) -> dict[str, str]:
     tags: dict[str, str] = {}
-    for k, v in (raw.get("format", {}).get("tags") or {}).items():
-        tags[f"format.{k}"] = str(v)
-    for i, s in enumerate(raw.get("streams", [])):
+    if not isinstance(raw, dict):
+        return tags
+    fmt = raw.get("format")
+    if isinstance(fmt, dict):
+        for k, v in (fmt.get("tags") or {}).items():
+            tags[f"format.{k}"] = str(v)
+    for i, s in enumerate(raw.get("streams") or []):
+        if not isinstance(s, dict):
+            continue
         for k, v in (s.get("tags") or {}).items():
             tags[f"stream{i}.{k}"] = str(v)
     return tags
@@ -112,6 +118,8 @@ AIGC_LABEL_ZH = LangDict({"1": "属于 AI 生成合成内容", "2": "可能为 A
 
 def parse_aigc(value: str) -> dict | None:
     """GB 45438-2025 implicit label, e.g. {"Label": "1", "ContentProducer": "...", "ProduceID": "..."}."""
+    if not isinstance(value, str):
+        return None
     try:
         data = json.loads(value)
     except (ValueError, TypeError):
@@ -230,7 +238,7 @@ def provenance(info: VideoInfo) -> dict:
     encoder = lower_tags.get("format.encoder") or next((v for k, v in lower_tags.items() if k.endswith(".encoder")), "")
     handlers = sorted({v for k, v in lower_tags.items() if k.endswith("handler_name")})
     return {
-        "container": info.raw.get("format", {}).get("format_name"),
+        "container": (info.raw.get("format") or {}).get("format_name") if isinstance(info.raw, dict) else None,
         "encoder": encoder,
         "handlers": handlers,
         "creation_time": lower_tags.get("format.creation_time", ""),
