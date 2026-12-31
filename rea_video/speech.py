@@ -323,16 +323,16 @@ def settle(heard: dict, voice: dict, duration: float, on_stem: bool = False) -> 
             voice.update(present=False, detected_by="speech_recognition", unheard_ratio=voice.get("ratio"), ratio=0.0,
                          unheard_segments=voice.get("segments") or [], segments=[])
         return False
-    scripts = [_script(ln.get("text", "")) for ln in lines]
+    scripts = [_script(ln.get("text") or "") for ln in lines]
     weight: dict[str, int] = {}
     for ln, sc in zip(lines, scripts):
-        weight[sc] = weight.get(sc, 0) + _size(ln.get("text", ""))
+        weight[sc] = weight.get(sc, 0) + _size(ln.get("text") or "")
     main = SCRIPT_OF.get(heard.get("language") or "") or max(weight, key=weight.get)
 
     def native(sc: str) -> bool:
         return sc == main or (main == "kana" and sc == "han")  # Japanese lines may be all kanji
 
-    real = [ln for ln, sc in zip(lines, scripts) if _size(ln.get("text", "")) >= 3 and native(sc)]
+    real = [ln for ln, sc in zip(lines, scripts) if _size(ln.get("text") or "") >= 3 and native(sc)]
     said = sum(ln["end"] - ln["start"] for ln in real)
     turned = False
     if not voice.get("present") and len(real) >= 3 and said >= max(8.0, 0.04 * duration):
@@ -341,7 +341,7 @@ def settle(heard: dict, voice: dict, duration: float, on_stem: bool = False) -> 
                      segments=[[ln["start"], ln["end"]] for ln in real][:80], detected_by="speech_recognition",
                      style="speech", sung=False, style_measured_on="speech_recognition")
         turned = True
-    keep = [ln for ln, sc in zip(lines, scripts) if native(sc) or _size(ln.get("text", "")) >= 6] if voice.get("present") else []
+    keep = [ln for ln, sc in zip(lines, scripts) if native(sc) or _size(ln.get("text") or "") >= 6] if voice.get("present") else []
     if len(keep) < len(lines):
         heard["dropped"] = len(lines) - len(keep)
         heard["lines"] = keep
