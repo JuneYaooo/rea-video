@@ -22,7 +22,7 @@ __all__ = ["REGISTRY", "OWN_FILMED", "PHOTOGRAPHIC", "measure_shot", "finalize",
 
 def measure_shot(frames: list, faces: dict, features: dict, duration: float) -> dict:
     """faces: faces.shot_faces() output (picked frame indexes with their main face)."""
-    picked = [p for p in faces.get("frames", []) if p["i"] < len(frames)] or [{"i": i, "face": None} for i in range(0, len(frames), max(1, len(frames) // 6))]
+    picked = [p for p in (faces or {}).get("frames") or [] if 0 <= p["i"] < len(frames)] or [{"i": i, "face": None} for i in range(0, len(frames), max(1, len(frames) // 6))]
     fr = [frames[p["i"]] for p in picked]
     subs = [subject(frames[p["i"]], p.get("face")) for p in picked]
     ctx = ShotCtx(frames=fr, subjects=subs, features=features, duration=duration)
@@ -107,8 +107,9 @@ def shooting_plan(b: dict) -> dict:
         return {}
     fr, cam, li, ed, fo = (A.get(k) or {} for k in ("framing", "camera", "lighting", "editing", "format"))
     steps = []
-    if fo:
-        steps.append(T("形式：{f}", "Format: {f}", f=fmt.FORMAT_ZH[fo["result"]["format"]].split("（")[0].split(" (")[0]))
+    fk = (fo.get("result") or {}).get("format")
+    if fk in fmt.FORMAT_ZH:
+        steps.append(T("形式：{f}", "Format: {f}", f=fmt.FORMAT_ZH[fk].split("（")[0].split(" (")[0]))
     if fr.get("result", {}).get("shot_size"):
         steps.append(T("取景：以{s}为主", "Framing: mostly {s}", s=fr["result"]["shot_size"])
                      + (T("，{a}", ", {a}", a=fr["result"]["camera_angle"]) if fr["result"].get("camera_angle") else ""))
@@ -124,8 +125,9 @@ def shooting_plan(b: dict) -> dict:
 
 def summary_lines(b: dict) -> list[str]:
     out = []
+    A = b.get("aspects") or {}
     for a in REGISTRY:
-        out += (b.get("aspects") or {}).get(a.key, {}).get("lines", [])
+        out += (A.get(a.key) or {}).get("lines", [])
     return out
 
 
