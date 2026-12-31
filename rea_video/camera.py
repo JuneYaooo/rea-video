@@ -87,7 +87,7 @@ def fixed_path(shot: dict) -> dict | None:
     """The path of a shot measured as fixed from start to end, else None. A reader has nothing to add there: the moves the
     measure misses it does not see either."""
     path = (shot.get("features") or {}).get("camera_track") or {}
-    if not path.get("segments") or path.get("shaky") or any(s["moves"] != ["static"] for s in path["segments"]):
+    if not path.get("segments") or path.get("shaky") or any(not isinstance(s, dict) or s.get("moves") != ["static"] for s in path["segments"]):
         return None
     return {"segments": [{"start": round(float(shot["start"]), 2), "end": round(float(shot["end"]), 2), "move": "固定", "detail": "",
                           "speed": "", "from": "", "to": ""}], "one_take": True, "path_en": "Static camera, no movement.", "by": "measured"}
@@ -133,6 +133,8 @@ def close_reader(out: Path):
 
 
 def _clean(raw: dict, start: float, slow: float = SLOW) -> dict | None:
+    if not (math.isfinite(slow) and slow > 0):
+        return None
     segments = []
     for item in raw.get("segments") or []:
         if not isinstance(item, dict):
