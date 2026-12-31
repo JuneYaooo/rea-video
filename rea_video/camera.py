@@ -215,8 +215,8 @@ CUT_PROMPT = """看图片的人怀疑原片里有 {n} 处切镜。每张图是�
 叠化、闪白这类转场也算切镜。
 只输出 JSON：{{"points": [{{"k": 图的序号, "cut": true/false, "why": "一句话"}}]}}"""
 STRIP_FRAMES = 6
-STRIP_FPS = 15.0
 STRIPS_PER_CALL = 8
+STRIP_FPS = 15.0
 CUT_PAD = 1.5
 CUT_SPAN = 8.0
 
