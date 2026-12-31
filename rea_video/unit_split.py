@@ -66,7 +66,8 @@ def find_cuts(frames: list[np.ndarray], fps: float, want: int) -> list[int]:
         score = 0.55 * float(bhat[d]) + 0.45 * min(1.0, float(mads[d]) / 60.0)
         real = (mads[d] >= 28.0 and spike[d] >= 2.6 and bhat[d] >= 0.16) or bhat[d] >= 0.36
         cands.append((score, real, i))
-    min_gap = max(6, int(round(0.35 * (fps or 24.0))))
+    eff_fps = fps if (fps and np.isfinite(fps) and fps > 0) else 24.0
+    min_gap = max(6, int(round(0.35 * eff_fps)))
     cuts: list[int] = []
     for score, real, i in sorted(cands, reverse=True):
         if score < 0.22 or (not real and len(cuts) >= want):
@@ -83,7 +84,7 @@ def group_pieces(pieces: list[tuple[int, int]], n_shots: int, ref_mid: list[floa
     """Group consecutive pieces into `n_shots` runs, best match on time position, length and layout. Every piece goes
     to exactly one shot, so nothing in the clip is lost."""
     k = len(pieces)
-    if k < n_shots:
+    if n_shots <= 0 or k < n_shots:
         return None
     total = float(pieces[-1][1] - pieces[0][0]) or 1.0
     t0 = pieces[0][0]
