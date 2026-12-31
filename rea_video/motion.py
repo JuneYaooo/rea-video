@@ -370,6 +370,8 @@ def layer_line(layer: dict) -> str:
 
 def palette(bgr: np.ndarray, k: int = 8, min_share: float = 0.01) -> dict:
     """Background colour (most common along the border) and the main colours with their share, as hex."""
+    if bgr.size == 0 or bgr.shape[0] == 0 or bgr.shape[1] == 0:
+        return {"background": None, "colours": []}
     small = cv2.resize(bgr, (96, max(1, int(96 * bgr.shape[0] / bgr.shape[1]))), interpolation=cv2.INTER_AREA)
     lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB).reshape(-1, 3).astype(np.float32)
     k = min(k, len(np.unique(lab, axis=0)))
@@ -391,7 +393,11 @@ def palette(bgr: np.ndarray, k: int = 8, min_share: float = 0.01) -> dict:
 def strip_frames(path: str | Path, info: VideoInfo, start: float, dur: float, every: float = 0.5, most: int = 12,
                  width: int = 270) -> tuple[list[np.ndarray], list[float]]:
     """Frames every `every` seconds (at most `most`, spread evenly) for a time-labelled key-frame strip."""
+    if most <= 0 or dur <= 0:
+        return [], []
     step = max(every, dur / most)
+    if step <= 0:
+        return [], []
     frames = list(iter_frames(path, info, width, start=start, duration=dur, fps=1.0 / step))
     times = [start + i * step for i in range(len(frames))]
     return frames[:most], times[:most]
