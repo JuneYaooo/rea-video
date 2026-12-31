@@ -35,6 +35,8 @@ ASPECT = (0.6, 1.8)  # the zoom keeps the reader's box shape within these width 
 def zoom_box(focus: list[float] | None, pts: list[tuple[float, float]], w: int, h: int) -> tuple[int, int, int, int] | None:
     """The region to zoom on, in pixels (x, y, w, h): the reader's focus box (its own shape, within ASPECT), else
     around the marked points; None when there is neither or it is about the whole frame."""
+    if w <= 0 or h <= 0:
+        return None
     if focus:
         x0, y0, x1, y1 = focus
     elif pts:
@@ -99,6 +101,8 @@ def _panel(im: Image.Image, box, at, pw: int, zoom: bool) -> Image.Image:
 
 def seq_times(f0: float, f1: float, fps: float, key: float | None = None, n: int = SEQ_MAX) -> list[float]:
     """Every frame from f0 to f1, or every k-th when there are more than n, always with the key frame."""
+    if n <= 0 or f1 < f0:
+        return []
     dt = 1.0 / max(fps, 1.0)
     allf = [f0 + i * dt for i in range(int(round((f1 - f0) / dt)) + 1)]
     k = max(1, -(-len(allf) // n))
