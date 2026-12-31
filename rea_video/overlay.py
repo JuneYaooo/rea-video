@@ -147,6 +147,8 @@ def _boxes_from_mask(mask: np.ndarray, min_area_frac: float = 0.002) -> list[lis
 
 
 def _band(y_center: float, h: int) -> str:
+    if h <= 0:
+        return "middle"
     r = y_center / h
     if r < 0.22:
         return "top"
@@ -213,7 +215,7 @@ def ocr_frames(frames: list[np.ndarray], times: list[float], max_frames: int = 4
 def shot_ocr_items(whole: list[dict] | None, step: float, start: float, end: float) -> list[dict] | None:
     """The whole-video OCR pass already read this shot: its hits in [start, end), or None when that pass is
     missing or too sparse here (fewer than one read per 0.6 s, or no read inside the shot)."""
-    if whole is None or not step or step > 0.6:
+    if whole is None or not step or not np.isfinite(step) or step <= 0 or step > 0.6:
         return None
     first_read = np.ceil(start / step - 1e-6) * step  # reads happen at 0, step, 2*step, ...
     if first_read >= end:
