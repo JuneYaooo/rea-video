@@ -87,7 +87,7 @@ def fixed_path(shot: dict) -> dict | None:
     """The path of a shot measured as fixed from start to end, else None. A reader has nothing to add there: the moves the
     measure misses it does not see either."""
     path = (shot.get("features") or {}).get("camera_track") or {}
-    if not path.get("segments") or path.get("shaky") or any(s["moves"] != ["static"] for s in path["segments"]):
+    if not path.get("segments") or path.get("shaky") or any(not isinstance(s, dict) or s.get("moves") != ["static"] for s in path["segments"]):
         return None
     return {"segments": [{"start": round(float(shot["start"]), 2), "end": round(float(shot["end"]), 2), "move": "固定", "detail": "",
                           "speed": "", "from": "", "to": ""}], "one_take": True, "path_en": "Static camera, no movement.", "by": "measured"}
@@ -133,6 +133,8 @@ def close_reader(out: Path):
 
 
 def _clean(raw: dict, start: float, slow: float = SLOW) -> dict | None:
+    if not (math.isfinite(slow) and slow > 0):
+        return None
     segments = []
     for item in raw.get("segments") or []:
         if not isinstance(item, dict):
@@ -213,8 +215,8 @@ CUT_PROMPT = """看图片的人怀疑原片里有 {n} 处切镜。每张图是�
 叠化、闪白这类转场也算切镜。
 只输出 JSON：{{"points": [{{"k": 图的序号, "cut": true/false, "why": "一句话"}}]}}"""
 STRIP_FRAMES = 6
-STRIPS_PER_CALL = 8
 STRIP_FPS = 15.0
+STRIPS_PER_CALL = 8
 CUT_PAD = 1.5
 CUT_SPAN = 8.0
 
