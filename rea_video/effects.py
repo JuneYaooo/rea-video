@@ -111,6 +111,8 @@ def extract_effects(src: str | Path, out_dir: str | Path) -> dict:
 
 def _kind(seg: np.ndarray) -> str:
     """Coarse type from duration, brightness and tonality: click / pop / ding / whoosh / impact / other."""
+    if len(seg) == 0:
+        return "other"
     dur = len(seg) / SR
     spec = np.abs(np.fft.rfft(seg * np.hanning(len(seg)))) + 1e-9
     freqs = np.fft.rfftfreq(len(seg), 1 / SR)
@@ -171,7 +173,9 @@ _EDGES = np.geomspace(80, 16000, 25)
 
 
 def _shape(y: np.ndarray, e: dict) -> np.ndarray | None:
-    a = int(float(e.get("t", 0)) * SR)
+    a = int(float(e.get("t") or 0) * SR)
+    if a < 0:
+        return None
     seg = y[a:a + int(min(max(float(e.get("dur") or 0), 0.08), 0.4) * SR)]
     if len(seg) < FRAME:
         return None
@@ -202,9 +206,10 @@ def group(events: list[dict], wav: str | Path) -> list[dict]:
                 break
         if best:
             best["members"].append(i)
-            if float(e.get("level_db", -99)) > float(events[best["rep"]].get("level_db", -99)):
+            e_db = e.get("level_db")
+            r_db = events[best["rep"]].get("level_db")
+            if float(-99 if e_db is None else e_db) > float(-99 if r_db is None else r_db):
                 best["rep"] = i
         else:
             groups.append({"id": f"F{len(groups) + 1}", "members": [i], "rep": i})
     return groups
-
