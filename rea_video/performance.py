@@ -126,7 +126,7 @@ def of(rec: dict) -> dict | None:
 def emotion_words(p: dict) -> str:
     """The emotion with its strength, and how open it is: "害怕（中），也可能是惊讶，把握不大"."""
     text = p.get("emotion") or ""
-    if p.get("intensity"):
+    if p.get("intensity") in INTENSITY_ZH:
         text += T("（{i}）", " ({i})", i=INTENSITY_ZH[p["intensity"]])
     if text and p.get("maybe"):
         text += T("，也可能是{m}", ", or {m}", m=p["maybe"])
@@ -159,7 +159,7 @@ def prompt_line_en(p: dict | None) -> str:
             return ""
     if not body:
         return ""
-    return "Acting" + (f" ({STRENGTH_EN[p['intensity']]})" if p.get("intensity") else "") + ": " + body
+    return "Acting" + (f" ({STRENGTH_EN[p['intensity']]})" if p.get("intensity") in STRENGTH_EN else "") + ": " + body
 
 
 def prompt_line(p: dict | None) -> str:
@@ -172,7 +172,7 @@ def prompt_line(p: dict | None) -> str:
                                          T("{t:.1f} 秒时{s}", "at {t:.1f}s {s}", t=a["t"], s=a["state"]) for a in p["arc"]))
     if not bits:
         return ""
-    head = T("表演", "Acting") + (T("（{s}）", " ({s})", s=_strength()[p["intensity"]]) if p.get("intensity") else "")
+    head = T("表演", "Acting") + (T("（{s}）", " ({s})", s=_strength()[p["intensity"]]) if p.get("intensity") in INTENSITY else "")
     return head + T("：", ": ") + T("；", "; ").join(bits)
 
 
@@ -247,7 +247,7 @@ def table(b: dict) -> tuple[list[list], list[str]]:
         p = of(r)
         if not p:
             continue
-        emo = emotion_words(p) if p.get("emotion") else "—" + (T("（{i}）", " ({i})", i=INTENSITY_ZH[p["intensity"]]) if p.get("intensity") else "")
+        emo = emotion_words(p) if p.get("emotion") else "—" + (T("（{i}）", " ({i})", i=INTENSITY_ZH[p["intensity"]]) if p.get("intensity") in INTENSITY_ZH else "")
         if p.get("key"):
             emo += T(" ★看点", " ★key")
         moves = semi().join(x for x in [p.get("body") or ""] + [f"{a['t']:.1f}s {a['state']}" for a in p.get("arc") or []] if x)
