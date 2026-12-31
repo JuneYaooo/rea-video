@@ -49,12 +49,12 @@ def real_at(entry: dict, t: float) -> bool | None:
 
 
 def audio_check(gt: dict, b: dict) -> dict:
-    a = b.get("audio", {})
+    a = b.get("audio") or {}
     out = {}
     if "voice" in gt:
-        out["voice"] = bool(a.get("voice", {}).get("present")) == bool(gt["voice"])
+        out["voice"] = bool((a.get("voice") or {}).get("present")) == bool(gt["voice"])
     if "music" in gt:
-        out["music"] = bool(a.get("music", {}).get("present")) == bool(gt["music"])
+        out["music"] = bool((a.get("music") or {}).get("present")) == bool(gt["music"])
     if "sfx" in gt:
         n = len((b.get("audio_plan") or {}).get("sfx_merged", []))
         out["sfx"] = (n >= 3) == bool(gt["sfx"])
