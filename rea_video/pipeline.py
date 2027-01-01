@@ -198,6 +198,13 @@ def survey_keyframes(keyframes: dict[str, list[dict]], shot) -> list[dict]:
     return rows
 
 
+def keyframes_in_shot(rows: list[dict], shot) -> list[dict]:
+    """Key frames of one shot, their times held inside the shot. The last frame's pts can sit past the end of the
+    file (a tail hole), which put a key frame at 30.133 s in a shot that ends at 30.067 s."""
+    end = round(shot.end, 3)
+    return [dict(r, t=min(float(r["t"]), end)) if "t" in r and float(r["t"]) > end else r for r in rows]
+
+
 def key_sheet_times(kf: list[dict]) -> list[float]:
     """Times of a shot's contact-sheet frames: its key frames, at most KEY_SHEET_MAX, named roles first."""
     rows = kf
@@ -361,8 +368,8 @@ def decompose(video: str | Path, out_dir: str | Path, *, use_vlm: bool = False, 
     # first / last frames come from whole-video decodes (a decode per shot starts from the key frame before it each
     # time) running while the text is read
     still_w = min(1080, info.display_size[0] or 1080)  # never upscale; rotated video: displayed width
-    kf_by_shot = {s.index: survey_keyframes(keyframes, s) or [{"frame": f, "t": round(s.t(f), 3), "role": "first" if f == s.start_frame else "change", "by": "tool"}
-                                                            for f in key_frames(track, s.start_frame, s.end_frame)] for s in shots}
+    kf_by_shot = {s.index: keyframes_in_shot(survey_keyframes(keyframes, s) or [{"frame": f, "t": round(s.t(f), 3), "role": "first" if f == s.start_frame else "change", "by": "tool"}
+                                                            for f in key_frames(track, s.start_frame, s.end_frame)], s) for s in shots}
     still_jobs = []
     for s in shots:
         sid = f"shot_{s.index:03d}"
