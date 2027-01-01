@@ -119,6 +119,31 @@ def group_pieces(pieces: list[tuple[int, int]], n_shots: int, ref_mid: list[floa
     return groups[::-1]
 
 
+def cuts_from_refs(frames: list[np.ndarray], ref_shots: list[dict], bdir: Path | None, fps: float) -> list[int]:
+    """Cut frames from the source's own first-frame stills, when the clip's pixels give no cut: the model repaced the
+    shots (a later shot starts earlier or later than planned), or two of them look alike. Shot i's still was taken a
+    moment into the shot, so the frame that looks most like it is moved back by that lead."""
+    n = len(ref_shots)
+    h, w = frames[0].shape[:2]
+    vec_size = (24, max(8, int(round(24 * h / float(w)))))
+    frame_vecs = [_struct_vec(f, vec_size) for f in frames]
+    cuts: list[int] = []
+    for i in range(1, n):
+        ff = (ref_shots[i].get("assets") or {}).get("first_frame")
+        p = Path(bdir) / ff if (bdir and ff) else None
+        im = cv2.imread(str(p)) if p and p.is_file() else None
+        if im is None:
+            return []
+        rv = _struct_vec(im, vec_size)
+        best = int(np.argmax([float(np.dot(rv, v)) for v in frame_vecs]))
+        dur = max(0.0, float(ref_shots[i].get("end", 0)) - float(ref_shots[i].get("start", 0)))
+        lead = int(round(min(0.05, dur / 4.0) * fps))  # the pipeline takes the still this far into the shot
+        cuts.append(best - lead)
+    if any(c <= 0 or c >= len(frames) for c in cuts) or any(b - a < 4 for a, b in zip(cuts, cuts[1:])):
+        return []
+    return cuts
+
+
 def split_unit(video_file: Path, shot_ids: list[int], trim_to: float, out_dir: Path,
                ref_shots: list[dict] | None = None, bdir: Path | None = None) -> dict[str, str]:
     """{shot id: clip} cut from one multi-shot clip, or {} when its cuts can't be matched to the shots."""
@@ -136,6 +161,10 @@ def split_unit(video_file: Path, shot_ids: list[int], trim_to: float, out_dir: P
     if len(frames) < n * 4:
         return {}
     cuts = find_cuts(frames, fps, n - 1)
+    if len(cuts) < n - 1 and ref_shots and len(ref_shots) == n:
+        # no cut to be seen in the picture: the model repaced the shots, or two of them look alike. Find the cuts
+        # from the source's own first-frame stills instead of handing the clip back to be sliced by the plan.
+        cuts = cuts_from_refs(frames, ref_shots, bdir, fps)
     if len(cuts) < n - 1:
         return {}
     bounds = [0] + cuts + [len(frames)]
