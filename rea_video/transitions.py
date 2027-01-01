@@ -216,14 +216,16 @@ def _active_span(T: list[np.ndarray], s: int, e: int, fps: float, lo: int, hi: i
         level = float(np.median([change(m) for m in old]))
         thr = max(2.5 * level, level + 1.0)
         soft = 0.6 * float(np.median([_detail(T[m]) for m in old]))
-        while s - 1 > lo and s1 - s < reach and (change(s) > thr or _detail(T[s]) < soft):
+        # a flat card has no detail to lose: only a frame that still shows a picture can be softer than the shot
+        # usually is, or a plain colour card next to the cut would count as a defocus and swallow the card
+        while s - 1 > lo and s1 - s < reach and (change(s) > thr or (not flat(s) and _detail(T[s]) < soft)):
             s -= 1
     new = list(range(e1 + far + 1, min(hi, e1 + reach) + 1))
     if len(new) >= 3:
         level = float(np.median([change(m) for m in new]))
         thr = max(2.5 * level, level + 1.0)
         soft = 0.6 * float(np.median([_detail(T[m]) for m in new]))
-        while e + 1 < hi and e - e1 < reach and (change(e + 1) > thr or _detail(T[e]) < soft):
+        while e + 1 < hi and e - e1 < reach and (change(e + 1) > thr or (not flat(e) and _detail(T[e]) < soft)):
             e += 1
     return max(lo, s), min(hi, e)
 
