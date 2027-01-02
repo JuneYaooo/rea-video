@@ -392,12 +392,18 @@ def _layers_md(b: dict) -> list[str]:
     snd, snd_how = _sound_brief(b)
     L = ["", T("## 制作链路速览", "## Production pipeline at a glance"), ""]
     rows = [[T("**底层画面**", "**Base picture**"), pic, pic_how]]
+    ocr_unavailable = (pack.get("ocr") or {}).get("status") == "unavailable" or (b.get("analysis") or {}).get("ocr_status") == "unavailable"
     if pack_lines or over:
         p_what = semi().join(pack_lines) if pack_lines else join(over)
+        if ocr_unavailable:
+            p_what += T("；字幕 / 花字未检测（OCR 未安装）", "; subtitles / styled text not detected (OCR not installed)")
         files = (pack.get("files") or {})
         f_hint = T("导出 `{f}` 对齐时间轴", "export `{f}` for timeline alignment",
                    f=files.get("srt") or files.get("ass") or "packaging/timeline.json")
         rows.append([T("**后期包装**", "**Packaging**"), p_what, f_hint])
+    elif ocr_unavailable:
+        rows.append([T("**后期包装**", "**Packaging**"), T("未检测（OCR 未安装）：不能断定无字幕 / 花字", "not detected (OCR not installed): cannot rule out subtitles / styled text"),
+                     T("装 rea-video[ocr] 后重跑", "install rea-video[ocr] and rerun")])
     else:
         rows.append([T("**后期包装**", "**Packaging**"), T("无后期字幕、花字或贴纸（纯画面呈现）", "no overlaid subtitles, styled text or stickers"), T("无需包装层", "none needed")])
     rows.append([T("**声音配置**", "**Sound**"), snd, snd_how])
@@ -905,6 +911,10 @@ def packaging_md(b: dict) -> list[str]:
     cues = [c for c in pack.get("text_cues", []) if c["kind"] != "scene" and not c.get("part_of_picture")]
     stickers = [st for st in pack.get("stickers", []) if not st.get("in_picture")]
     if not cues and not stickers and not pack.get("vlm_text_effects"):
+        if (pack.get("ocr") or {}).get("status") == "unavailable":
+            return ["", T("## 剪辑包装层（字幕 / 花字 / 贴纸 / 音效卡点）", "## Packaging layer (subtitles / styled text / stickers / sound-effect hits)"), "",
+                    T("- ⚠️ 未检测：OCR 未安装（rea-video[ocr]），字幕 / 花字 / 标题没有扫描，不能断定画面没有文字层。装上后重跑。",
+                      "- ⚠️ Not detected: OCR is not installed (rea-video[ocr]), so subtitles / styled text / titles were not scanned; this does not mean the picture has no text layer. Install it and rerun.")]
         return []
     L = ["", T("## 剪辑包装层（字幕 / 花字 / 贴纸 / 音效卡点）", "## Packaging layer (subtitles / styled text / stickers / sound-effect hits)"), ""]
     for line in pack.get("summary_zh") or []:
