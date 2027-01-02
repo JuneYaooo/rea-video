@@ -208,6 +208,9 @@ def open_questions(b: dict) -> list[str]:
             q.append(T("{n}来源待确认：更像{s}（{p:.0%}），确认方法见「声音」", "{n} source to confirm: most likely {s} ({p:.0%}); how to check is under “Sound”",
                        n=name, s=names.get(lean, v.get("source_zh", "")), p=top))
     pack = b.get("packaging") or {}
+    if (pack.get("ocr") or {}).get("status") == "unavailable" or (b.get("analysis") or {}).get("ocr_status") == "unavailable":
+        q.append(T("OCR 没有生效（未安装 rea-video[ocr]）：字幕 / 花字 / 标题没有检测，报告里的包装结论不含文字层；装上后重跑，或由 agent 看图确认画面文字",
+                   "OCR did not run (rea-video[ocr] is not installed): subtitles / styled text / titles were not detected, so the packaging conclusion excludes the text layer; install it and rerun, or have an agent check the frames for on-screen text"))
     low = [st for st in pack.get("stickers", []) if not st.get("in_picture") and st.get("confidence") in ("low", "vlm")]
     if low:
         q.append(T("贴纸 / 动图 {n} 处需要看图确认是不是后期贴的（截图在 packaging/）：{ids}",

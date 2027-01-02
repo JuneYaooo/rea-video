@@ -326,6 +326,15 @@ def _band(cy: float) -> str:
     return "top" if cy < 0.22 else ("bottom" if cy > 0.70 else "middle")
 
 
+def ocr_status(requested: bool) -> str:
+    """Actual OCR state for the breakdown: "off" (not requested), "unavailable" (requested but the optional
+    rea-video[ocr] dependency is missing / failed to load), or "ok". Without this, an unavailable OCR is
+    indistinguishable from "scanned and found no text"."""
+    if not requested:
+        return "off"
+    return "ok" if get_ocr() is not None else "unavailable"
+
+
 def ocr_pass(path: str | Path, info: VideoInfo, max_calls: int = OCR_MAX) -> tuple[list[dict], float]:
     """OCR the whole video at a fixed rate. Returns (items, step_seconds). Frames that did not change since the
     last OCR'd frame reuse its result."""
@@ -1604,7 +1613,7 @@ def analyze(path: str | Path, info: VideoInfo, cuts: list[float], out_dir: Path 
     for c in cues:
         kinds[c["kind"]] = kinds.get(c["kind"], 0) + 1
     # the raw OCR hits go back to the caller for the per-shot text (popped before the breakdown is written)
-    return {"_ocr_items": items, "text_cues": cues, "stickers": stickers, "ocr": {"step_s": round(step, 3), "frames": int(round(info.duration / step)) if step else 0,
+    return {"_ocr_items": items, "text_cues": cues, "stickers": stickers, "ocr": {"status": ocr_status(ocr), "step_s": round(step, 3), "frames": int(round(info.duration / step)) if step else 0,
                                                             "dense_step_s": round(dstep, 3)},
             "counts": {"text": kinds, "stickers": len(stickers)}}
 
