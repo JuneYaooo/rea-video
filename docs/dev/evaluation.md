@@ -28,3 +28,7 @@ python3 scripts/bench_speakers.py a.mp4 b.mp4 c.mp4 --out out/bench_speakers --m
 改了 `shots.py` / `transitions.py` 后两头都要看：合成基准看类型，`eval/film.yaml`、`koubo.yaml`、`daihuo.yaml` 的切点真值看真实视频上有没有多报少报。
 评测算切点时，标注的切点落在某个转场的起止区间内就算找到（标注的人和检测器可能各取了半秒划像里的不同一帧）。
 
+## 离线比较切镜结果
+
+用[离线切镜比较脚本](shot-boundary-comparison.md)对照已保存的检测结果和切点、转场标注。
+
